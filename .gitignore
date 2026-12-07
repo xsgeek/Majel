@@ -1,0 +1,21 @@
+# Secrets
+secrets.yaml
+*.env
+.env*
+
+# ESPHome build output
+.esphome/
+**/.esphome/
+*.bin
+*.elf
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
