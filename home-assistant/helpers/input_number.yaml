@@ -1,0 +1,13 @@
+input_number:
+  heat_to:
+    min: 50.0
+    max: 90.0
+    name: "heat_to"
+    mode: "box"
+    step: 1.0
+  cool_to:
+    min: 60.0
+    max: 110.0
+    name: "cool_to"
+    mode: "box"
+    step: 1.0

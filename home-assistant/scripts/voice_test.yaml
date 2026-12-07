@@ -1,0 +1,34 @@
+voice_test:
+  alias: Voice test (Library Thing)
+  description: Speak a test line on the Library Thing (Voice PE speaker) with a chosen
+    Piper voice, to compare voices before using one on the doorbell.
+  icon: mdi:account-voice
+  mode: queued
+  fields:
+    voice:
+      name: Voice
+      required: true
+      default: en_US-fedcomp-medium
+      selector:
+        select:
+          options:
+          - en_US-MajelBarrett-medium
+          - en_US-fedcomp-medium
+          - en_US-lessac-medium
+    message:
+      name: Message
+      required: false
+      default: Good evening. FYI, you are being recorded.
+      selector:
+        text:
+  sequence:
+  - action: tts.speak
+    target:
+      entity_id: tts.piper
+    data:
+      media_player_entity_id: media_player.home_assistant_voice_0a44ae_media_player
+      language: en_US
+      message: '{{ message | default(''Working. Acknowledged.'', true) }}'
+      cache: false
+      options:
+        voice: '{{ voice }}'

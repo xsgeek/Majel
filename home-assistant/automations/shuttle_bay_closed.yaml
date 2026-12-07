@@ -1,0 +1,38 @@
+- id: '1768006470972'
+  alias: Shuttle Bay Closed
+  description: ''
+  triggers:
+  - type: not_opened
+    device_id: 80b0a571e3a99c9dd6d908b8bdc7a421
+    entity_id: 43410e75b06b4bd1c048a2c68a4f24b3
+    domain: binary_sensor
+    trigger: device
+  conditions: []
+  actions:
+  - if:
+    - condition: sun
+      before: sunrise
+      after: sunset
+      after_offset: -00:35:00
+    then:
+    - action: lifx.set_state
+      target:
+        entity_id:
+        - light.port
+        - light.starboard
+      data:
+        power: true
+        brightness_pct: 100
+        rgb_color:
+        - 255
+        - 160
+        - 0
+    else:
+    - action: light.turn_off
+      metadata: {}
+      target:
+        entity_id:
+        - light.port
+        - light.starboard
+      data: {}
+  mode: single

@@ -1,0 +1,12 @@
+- id: '1790640000001'
+  alias: Purge old front door clips
+  description: Daily at 3:30 AM, deletes Main Portal camera clips older than 14 days
+    from /media/Frontdoor.
+  triggers:
+  - trigger: time
+    at: 03:30:00
+  conditions: []
+  actions:
+  - action: shell_command.purge_front_door_clips
+    data: {}
+  mode: single

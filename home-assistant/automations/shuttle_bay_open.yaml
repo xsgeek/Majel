@@ -1,0 +1,54 @@
+- id: '1768005880053'
+  alias: Shuttle Bay Open
+  description: ''
+  triggers:
+  - type: opened
+    device_id: 80b0a571e3a99c9dd6d908b8bdc7a421
+    entity_id: 43410e75b06b4bd1c048a2c68a4f24b3
+    domain: binary_sensor
+    trigger: device
+  conditions: []
+  actions:
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.hatchopened
+    data:
+      datetime: '{{ now().strftime(''%Y-%m-%d %H:%M:%S'') }}'
+  - action: lifx.set_state
+    target:
+      entity_id: light.port
+    data:
+      power: true
+      brightness_pct: 70
+      rgb_color:
+      - 255
+      - 0
+      - 40
+  - action: lifx.set_state
+    target:
+      entity_id: light.starboard
+    data:
+      power: true
+      brightness_pct: 70
+      rgb_color:
+      - 0
+      - 255
+      - 60
+  - action: script.hovercraft_docking
+    metadata: {}
+    data:
+      cycles: 10
+      period: 3
+      low_brightness: 25
+      high_brightness: 100
+      initial_brightness: 50
+      offset_seconds: 0
+      port_r: 255
+      port_g: 0
+      port_b: 40
+      starboard_r: 0
+      starboard_g: 255
+      starboard_b: 60
+      pre_pulse_transition: 1
+      post_pulse_transition: 1
+  mode: single

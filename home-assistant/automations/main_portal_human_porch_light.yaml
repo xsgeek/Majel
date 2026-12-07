@@ -1,0 +1,72 @@
+- id: '1783010856419'
+  alias: Main Portal Human Seen
+  description: Turn on the porch light when the AD410 detects a human, record 30 secs
+    of video, then turn it off two minutes after human detection clears.
+  triggers:
+  - trigger: device
+    domain: amcrest_ad410
+    device_id: d85f23c6a0fedd4b469ad2bd39e4a557
+    type: human_detected
+    id: human_detected
+  - trigger: device
+    domain: amcrest_ad410
+    device_id: d85f23c6a0fedd4b469ad2bd39e4a557
+    type: human_cleared
+    id: human_cleared
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: human_detected
+      sequence:
+      - if:
+        - condition: time
+          after: 08:00:00
+          before: '19:00:00'
+        - condition: template
+          value_template: '{{ as_timestamp(now()) - as_timestamp(state_attr(''script.library_motion_chime'',
+            ''last_triggered''), 0) > 300 }}'
+        then:
+        - action: script.turn_on
+          continue_on_error: true
+          target:
+            entity_id: script.library_motion_chime
+      - action: switch.turn_on
+        target:
+          entity_id: switch.switchlinc_relay_dual_band_4b_f0_df
+        data: {}
+      - if:
+        - condition: template
+          value_template: '{{ as_timestamp(now()) - as_timestamp(state_attr(''script.doorbell_announce'',
+            ''last_triggered''), 0) > 120 }}'
+        then:
+        - action: script.turn_on
+          target:
+            entity_id: script.doorbell_announce
+          data:
+            variables:
+              message: '{% set h = now().hour %}{% if 8 <= h < 12 %}Good Morning{%
+                elif 12 <= h < 17 %}Good Afternoon{% elif 17 <= h < 20 %}Good Evening{%
+                else %}Please Do Not Disturb{% endif %}, FYI, you are being recorded.'
+      - action: camera.record
+        metadata: {}
+        target:
+          entity_id: camera.main_portal
+        data:
+          duration: 30
+          lookback: 25
+          filename: /media/Frontdoor/front_door_{{ now().strftime('%Y%m%d-%H%M%S')}}.mp4
+    - conditions:
+      - condition: trigger
+        id: human_cleared
+      sequence:
+      - delay: 00:02:00
+      - condition: state
+        entity_id: binary_sensor.main_portal_human
+        state: 'off'
+      - action: switch.turn_off
+        target:
+          entity_id: switch.switchlinc_relay_dual_band_4b_f0_df
+        data: {}
+  mode: restart

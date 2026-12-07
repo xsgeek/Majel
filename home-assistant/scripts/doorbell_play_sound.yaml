@@ -1,0 +1,30 @@
+doorbell_play_sound:
+  alias: Doorbell play sound
+  description: Play a sound file on the Main Portal (AD410) doorbell speaker via go2rtc
+    two-way audio.
+  icon: mdi:volume-high
+  mode: queued
+  fields:
+    media:
+      name: Sound
+      description: Pick a file (My media → doorbell holds the doorbell sounds) or
+        give a URL / /local/... path. Leave empty for the ding-dong chime.
+      required: false
+      default:
+        media_content_id: media-source://media_source/local/doorbell/ding_dong.wav
+        media_content_type: audio/wav
+      selector:
+        media:
+          accept:
+          - audio/*
+  variables:
+    default_sound: media-source://media_source/local/doorbell/ding_dong.wav
+    sound: '{% set m = media | default(default_sound, true) %} {{ (m.media_content_id
+      if m is mapping else m) or default_sound }}'
+  sequence:
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.main_portal_speaker
+    data:
+      media_content_id: '{{ sound }}'
+      media_content_type: music

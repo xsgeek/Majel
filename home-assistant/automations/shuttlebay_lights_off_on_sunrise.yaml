@@ -1,0 +1,32 @@
+- id: '1767280730186'
+  alias: Dawn Routine
+  description: ''
+  triggers:
+  - trigger: sun
+    event: sunrise
+    offset: 00:15:00
+  conditions: []
+  actions:
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - light.port
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - light.starboard
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      entity_id: switch.switchlinc_relay_dual_band_4b_dd_d9
+    data: {}
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      device_id: de0aabd560d3c9704a230bd54d4d9fe2
+    data: {}
+  mode: single

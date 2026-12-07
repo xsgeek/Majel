@@ -1,0 +1,76 @@
+- id: '1782746455818'
+  alias: Front Door Bell Pressed
+  description: Always play the TNG chime on the doorbell speaker; from 8am to 7pm
+    also announce on the Library Thing (same Piper voice as the doorbell speaker)
+    and flash the lights.
+  triggers:
+  - trigger: device
+    domain: amcrest_ad410
+    device_id: d85f23c6a0fedd4b469ad2bd39e4a557
+    type: doorbell_pressed
+  conditions: []
+  actions:
+  - action: script.turn_on
+    continue_on_error: true
+    target:
+      entity_id: script.doorbell_play_sound
+    data:
+      variables:
+        media: media-source://media_source/local/sounds/tng-doorbell.mp3
+  - if:
+    - condition: time
+      after: 08:00:00
+      before: '19:00:00'
+    then:
+    - action: tts.speak
+      continue_on_error: true
+      target:
+        entity_id: tts.piper
+      data:
+        media_player_entity_id: media_player.home_assistant_voice_0a44ae_media_player
+        language: en_US
+        message: There is someone at your front door
+        cache: true
+        options:
+          voice: en_US-fedcomp-medium
+  - condition: time
+    after: 08:00:00
+    before: '19:00:00'
+  - repeat:
+      count: 2
+      sequence:
+      - action: light.toggle
+        target:
+          device_id:
+          - ee5a18abcf3185a7f2cc12e5034da452
+          - d1592701c2b718e6f2000d82e6cc782d
+        data: {}
+      - action: switch.toggle
+        target:
+          device_id:
+          - c9e5b1b9c5c875ec00c35c25a992294f
+          - fd8e2f6a364c5985a10a64daf0f1521b
+        data: {}
+      - delay:
+          hours: 0
+          minutes: 0
+          seconds: 0
+          milliseconds: 500
+      - action: light.toggle
+        target:
+          device_id:
+          - ee5a18abcf3185a7f2cc12e5034da452
+          - d1592701c2b718e6f2000d82e6cc782d
+        data: {}
+      - action: switch.toggle
+        target:
+          device_id:
+          - c9e5b1b9c5c875ec00c35c25a992294f
+          - fd8e2f6a364c5985a10a64daf0f1521b
+        data: {}
+      - delay:
+          hours: 0
+          minutes: 0
+          seconds: 0
+          milliseconds: 500
+  mode: single

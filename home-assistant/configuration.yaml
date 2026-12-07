@@ -1,0 +1,16 @@
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Text to speech
+tts:
+  - platform: google_translate
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+cloud:
+
+# Deletes Main Portal camera clips older than 14 days (only front_door_*.mp4 files).
+shell_command:
+  purge_front_door_clips: "find /media/Frontdoor -maxdepth 1 -type f -name 'front_door_*.mp4*' -mmin +20160 -delete"

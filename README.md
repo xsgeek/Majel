@@ -17,6 +17,7 @@ projects/<name>/      one folder per project
   esphome/            ESPHome configs (if it's an ESPHome device)
   ha/                 Home Assistant automations, scripts, dashboards
 shared/               packages and snippets reused across projects
+home-assistant/       copy of the live HA automations, scripts and helpers (refresh with export.py)
 ```
 
 ## Secrets

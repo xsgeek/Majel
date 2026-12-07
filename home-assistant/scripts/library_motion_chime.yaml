@@ -1,0 +1,14 @@
+library_motion_chime:
+  alias: Library Thing motion chime
+  description: Play the TNG door chime on the Library Thing (Voice PE speaker) when
+    someone is seen at the front door.
+  icon: mdi:bell-ring
+  mode: single
+  sequence:
+  - action: media_player.play_media
+    target:
+      entity_id: media_player.home_assistant_voice_0a44ae_media_player
+    data:
+      media_content_id: media-source://media_source/local/sounds/tng-doorbell.mp3
+      media_content_type: music
+      announce: true

@@ -1,0 +1,42 @@
+- id: '1767280662689'
+  alias: Dusk Routine
+  description: 'Managed in git: xsgeek/homeassistant-config'
+  triggers:
+  - trigger: sun
+    event: sunset
+    offset: -00:30:00
+  conditions: []
+  actions:
+  - action: light.turn_on
+    metadata: {}
+    target:
+      device_id: 7831c8c96de3424b457c13abb8ddb839
+    data: {}
+  - action: light.turn_on
+    metadata: {}
+    target:
+      device_id: afcb94a2cdb4e3d3f06c0f8ec12ca081
+    data: {}
+  - action: lifx.set_state
+    data:
+      power: true
+      brightness_pct: 100
+      rgb_color:
+      - 255
+      - 160
+      - 0
+    target:
+      entity_id:
+      - light.starboard
+      - light.port
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      device_id: 9cc9e6136be25a7c0cbda0025e252a7f
+    data: {}
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      device_id: de0aabd560d3c9704a230bd54d4d9fe2
+    data: {}
+  mode: single

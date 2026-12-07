@@ -1,0 +1,23 @@
+- id: '1768510416874'
+  alias: Check if Shuttlebay was left open
+  description: Every hour from sunset to sunrise, closes the Shuttlebay if it has
+    been open for at least 5 minutes.
+  triggers:
+  - trigger: time_pattern
+    hours: '*'
+    minutes: 0
+  conditions:
+  - condition: state
+    entity_id: sun.sun
+    state: below_horizon
+  - condition: state
+    entity_id: binary_sensor.shuttlebay_door_wired_sensor
+    state: 'on'
+    for:
+      minutes: 5
+  actions:
+  - action: cover.close_cover
+    target:
+      entity_id: cover.shuttlebay_door
+    data: {}
+  mode: single

@@ -1,0 +1,24 @@
+doorbell_announce:
+  alias: Doorbell announce (TTS)
+  description: Speak a message on the Main Portal (AD410) doorbell speaker via go2rtc
+    two-way audio.
+  icon: mdi:bullhorn
+  mode: queued
+  fields:
+    message:
+      name: Message
+      required: true
+      example: We'll be right there.
+      selector:
+        text:
+  sequence:
+  - action: tts.speak
+    target:
+      entity_id: tts.piper
+    data:
+      media_player_entity_id: media_player.main_portal_speaker
+      language: en_US
+      message: '{{ message }}'
+      cache: true
+      options:
+        voice: en_US-fedcomp-medium

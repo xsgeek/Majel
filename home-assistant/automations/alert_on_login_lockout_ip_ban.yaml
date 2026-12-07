@@ -1,0 +1,21 @@
+- id: '1790640000002'
+  alias: Alert on login lockout (IP ban)
+  description: Home Assistant bans the IP address (not the account) after 5 failed
+    logins. Sends an alert with the banned IP so you can get in from another device/network
+    and remove it from /config/ip_bans.yaml.
+  triggers:
+  - trigger: persistent_notification
+    notification_id: ip-ban
+    update_type:
+    - added
+    - updated
+  conditions: []
+  actions:
+  - action: notify.mobile_app_xsgeek
+    data:
+      title: 'Home Assistant: IP address locked out'
+      message: '{{ trigger.notification.message }} at {{ now().strftime("%Y-%m-%d
+        %H:%M") }}. Your account is blocked from that address. Get in from a different
+        device or network, remove the entry from /config/ip_bans.yaml and restart
+        Home Assistant.'
+  mode: queued

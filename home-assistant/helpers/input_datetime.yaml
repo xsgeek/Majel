@@ -1,0 +1,6 @@
+input_datetime:
+  hatchopened:
+    has_date: true
+    name: "HatchOpened"
+    icon: "mdi:garage-alert"
+    has_time: true
