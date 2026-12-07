@@ -7,7 +7,7 @@ Hardware and software projects for my home [Home Assistant](https://www.home-ass
 | Project | Hardware | Status | Summary |
 |---|---|---|---|
 | [bedroom-clock](projects/bedroom-clock/) | ESP32-S3-BOX-3B (Adafruit 5883) | Planning | Bedside clock with HA voice assistant and auto-dimming display |
-| [living-room-hub](projects/living-room-hub/) | ESP32-S3-BOX-3 + sensor dock (Adafruit 5835) | Planning | Clock, HA voice assistant, IR remote control, media player, presence |
+| [ten-forward](projects/ten-forward/) | ESP32-S3-BOX-3 + sensor dock (Adafruit 5835) | Planning | Living room: clock, HA voice assistant, IR remote control, media player, presence |
 
 ## Layout
 

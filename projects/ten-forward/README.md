@@ -1,4 +1,4 @@
-# Living room hub
+# Ten Forward (living room)
 
 Clock and Home Assistant voice assistant for the living room, plus IR remote control, a media player and presence detection.
 
