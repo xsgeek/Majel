@@ -1,5 +1,6 @@
 # Secrets
 secrets.yaml
+secrets.json
 *.env
 .env*
 

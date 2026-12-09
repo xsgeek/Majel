@@ -25,3 +25,6 @@ home-assistant/       copy of the live HA automations, scripts and helpers (refr
 Never commit real credentials. ESPHome configs reference `!secret` values. Copy
 [`secrets.example.yaml`](secrets.example.yaml) to `secrets.yaml` next to the config (or in your ESPHome
 config directory) and fill it in. `secrets.yaml` is git-ignored.
+
+A git-ignored `secrets.json` in the repo root holds device logins used by local tooling, kept in sync with a
+password manager by hand. Never commit it.
