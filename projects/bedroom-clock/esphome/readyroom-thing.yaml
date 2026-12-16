@@ -552,9 +552,9 @@ script:
       - lambda: |-
           auto *lcd = id(s3_box_lcd);
           bool night = id(is_night);
-          Color fg = night ? Color(150, 0, 0) : Color(235, 235, 235);
-          Color dim = night ? Color(90, 0, 0) : Color(150, 150, 150);
-          Color warn = night ? Color(110, 0, 0) : Color(230, 120, 0);
+          Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
+          Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
+          Color warn = night ? Color(170, 0, 0) : Color(230, 120, 0);
           lcd->fill(Color::BLACK);
           auto t = id(ha_time).now();
           if (t.is_valid()) {
@@ -581,8 +581,8 @@ script:
     then:
       - lambda: |-
           auto *lcd = id(s3_box_lcd);
-          Color fg = Color(150, 0, 0);
-          Color dim = Color(90, 0, 0);
+          Color fg = Color(220, 0, 0);
+          Color dim = Color(130, 0, 0);
           lcd->fill(Color::BLACK);
           const char *label = "";
           switch (id(voice_assistant_phase)) {
@@ -784,7 +784,7 @@ number:
     min_value: 1
     max_value: 30
     step: 1
-    initial_value: 4
+    initial_value: 15
     optimistic: true
     restore_value: true
     on_value:

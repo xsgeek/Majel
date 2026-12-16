@@ -37,7 +37,7 @@ Controls that appear in Home Assistant on the device (config section):
 |---|---|---|
 | Dim mode | Auto (schedule), Day, or Night | Auto |
 | Day brightness | % | 70 |
-| Night brightness | % (1–30) | 4 |
+| Night brightness | % (1–30) | 15 |
 | Night starts / Night ends | schedule | 22:00 / 06:30 |
 | Screen | the usual on/off switch; the dimming leaves it alone while off | |
 
