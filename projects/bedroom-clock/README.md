@@ -13,7 +13,7 @@ Bedside clock with a Home Assistant voice assistant and a display that dims itse
 1. **Done:** flashed with Home Assistant's stock voice assistant firmware and added to HA. Wake word (on device), speech
    recognition and spoken replies work.
 2. **Drafted, not yet flashed:** [`esphome/readyroom-thing.yaml`](esphome/readyroom-thing.yaml), the clock firmware.
-   It passes `esphome config` validation; see "Testing" below for what has and hasn't been checked.
+   It validates and compiles; see "Testing" below for what hasn't been checked on the real hardware.
 
 ## What the clock firmware does
 
@@ -58,8 +58,8 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 
 ## Testing
 
-- **Checked:** `esphome config` passes (ESPHome 2026.12.0).
-- **Not yet checked:** a full compile, and everything on the real display. Open points: the layout (the active-timer box
+- **Checked:** `esphome config` passes and the firmware compiles (ESPHome 2026.12.0; about 55% of flash, 36% of RAM).
+- **Not yet checked:** anything on the real display. Open points: the layout (the active-timer box
   overlaps the top of the clock while a timer runs), whether the backlight flickers at very low brightness (try changing
   Night brightness, or the `ledc` frequency), and the colors at night.
 - Touch is not used: the top-left button handles the peek.

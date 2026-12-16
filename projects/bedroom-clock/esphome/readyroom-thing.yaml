@@ -550,40 +550,40 @@ script:
   - id: draw_clock
     then:
       - lambda: |-
-          auto &lcd = id(s3_box_lcd);
+          auto *lcd = id(s3_box_lcd);
           bool night = id(is_night);
           Color fg = night ? Color(150, 0, 0) : Color(235, 235, 235);
           Color dim = night ? Color(90, 0, 0) : Color(150, 150, 150);
           Color warn = night ? Color(110, 0, 0) : Color(230, 120, 0);
-          lcd.fill(Color::BLACK);
+          lcd->fill(Color::BLACK);
           auto t = id(ha_time).now();
           if (t.is_valid()) {
             int h = t.hour % 12;
             if (h == 0) h = 12;
-            lcd.printf(150, 118, id(font_clock), fg, TextAlign::CENTER, "%d:%02d", h, t.minute);
-            lcd.printf(312, 150, id(font_ampm), dim, TextAlign::BASELINE_RIGHT, "%s", t.hour >= 12 ? "PM" : "AM");
+            lcd->printf(150, 118, id(font_clock), fg, TextAlign::CENTER, "%d:%02d", h, t.minute);
+            lcd->printf(312, 150, id(font_ampm), dim, TextAlign::BASELINE_RIGHT, "%s", t.hour >= 12 ? "PM" : "AM");
             std::string d = t.strftime("%A, %B ") + std::to_string(t.day_of_month);
-            lcd.printf(160, 212, id(font_date), dim, TextAlign::CENTER, "%s", d.c_str());
+            lcd->printf(160, 212, id(font_date), dim, TextAlign::CENTER, "%s", d.c_str());
           } else {
-            lcd.printf(160, 120, id(font_date), dim, TextAlign::CENTER, "Waiting for the time...");
+            lcd->printf(160, 120, id(font_date), dim, TextAlign::CENTER, "Waiting for the time...");
           }
           if (id(mute).state) {
-            lcd.printf(8, 6, id(font_small), warn, TextAlign::TOP_LEFT, "MIC OFF");
+            lcd->printf(8, 6, id(font_small), warn, TextAlign::TOP_LEFT, "MIC OFF");
           }
           if (!wifi::global_wifi_component->is_connected()) {
-            lcd.printf(312, 6, id(font_small), warn, TextAlign::TOP_RIGHT, "no Wi-Fi");
+            lcd->printf(312, 6, id(font_small), warn, TextAlign::TOP_RIGHT, "no Wi-Fi");
           } else if (!api::global_api_server->is_connected()) {
-            lcd.printf(312, 6, id(font_small), warn, TextAlign::TOP_RIGHT, "no HA");
+            lcd->printf(312, 6, id(font_small), warn, TextAlign::TOP_RIGHT, "no HA");
           }
 
   # Simple dark page for voice states at night (the daytime illustrations are bright white)
   - id: draw_night_voice
     then:
       - lambda: |-
-          auto &lcd = id(s3_box_lcd);
+          auto *lcd = id(s3_box_lcd);
           Color fg = Color(150, 0, 0);
           Color dim = Color(90, 0, 0);
-          lcd.fill(Color::BLACK);
+          lcd->fill(Color::BLACK);
           const char *label = "";
           switch (id(voice_assistant_phase)) {
             case ${voice_assist_listening_phase_id}: label = "Listening"; break;
@@ -592,9 +592,9 @@ script:
             case ${voice_assist_error_phase_id}: label = "Error"; break;
             case ${voice_assist_timer_finished_phase_id}: label = "Timer finished"; break;
           }
-          lcd.printf(160, 105, id(font_date), fg, TextAlign::CENTER, "%s", label);
-          lcd.printf(160, 150, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
-          lcd.printf(160, 175, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
+          lcd->printf(160, 105, id(font_date), fg, TextAlign::CENTER, "%s", label);
+          lcd->printf(160, 150, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
+          lcd->printf(160, 175, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
 
   - id: update_dimming
     then:
