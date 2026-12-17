@@ -235,6 +235,8 @@ micro_wake_word:
     - okay_nabu
     - hey_mycroft
     - hey_jarvis
+    # CLOCK: custom "Computer On" wake word, trained locally (see shared/wake-words).
+    - model: ../../../shared/wake-words/computer_on/computer_on.json
   on_wake_word_detected:
     - voice_assistant.start:
         wake_word: !lambda return wake_word;

@@ -30,6 +30,10 @@ each marked `CLOCK:` in the file:
   timer finished) use a plain dark page in place of the bright daytime illustrations.
 - **Peek:** tap the top-left button to show the day brightness for 20 s.
 - **Mute** keeps the clock visible and adds a "MIC OFF" note.
+- **"Computer On" wake word:** a custom model from [`shared/wake-words`](../../shared/wake-words), offered alongside
+  Okay Nabu, Hey Mycroft and Hey Jarvis. Pick it in the device's Wake word select in HA.
+
+Note: `readyroom-thing.yaml` is now edited directly. It is no longer regenerated from the upstream file.
 
 Controls that appear in Home Assistant on the device (config section):
 
