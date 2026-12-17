@@ -1,0 +1,13 @@
+AUC 0.00000
+Cutoff 0.95: frr=0.0000; faph=0.000
+Cutoff 0.92: frr=0.0000; faph=0.187
+Cutoff 0.79: frr=0.0000; faph=0.375
+Cutoff 0.70: frr=0.0000; faph=0.562
+Cutoff 0.62: frr=0.0000; faph=0.750
+Cutoff 0.60: frr=0.0000; faph=0.937
+Cutoff 0.39: frr=0.0000; faph=1.125
+Cutoff 0.35: frr=0.0000; faph=1.312
+Cutoff 0.33: frr=0.0000; faph=1.500
+Cutoff 0.31: frr=0.0000; faph=1.687
+Cutoff 0.30: frr=0.0000; faph=1.875
+Cutoff 0.29: frr=0.0000; faph=2.000

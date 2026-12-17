@@ -1,0 +1,23 @@
+{
+  "WAKE_WORD_NAME": "alexa",
+  "CLIP_DURATION_MS": 1500,
+  "PROBABILITY_CUTOFF": 0.85,
+  "TEST_VARIANTS": [
+    "computer on"
+  ],
+  "VARIANTS": [
+    "Alexa"
+  ],
+  "SAMPLES_PER_COMBO": 1000,
+  "LANGUAGE": "en_US",
+  "VOICE_QUALITY": "medium",
+  "NEGATIVE_CLASS_WEIGHT": 20,
+  "TRAINING_STEPS": 10000,
+  "EVAL_STEP_INTERVAL": 2000,
+  "USE_DINNER_PARTY_EVAL": true,
+  "AUTHOR": "Matthew Hintzen",
+  "WAKE_WORD_DISPLAY": "Alexa",
+  "VOICES": [
+    "en_US-john-medium"
+  ]
+}
