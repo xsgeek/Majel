@@ -584,8 +584,14 @@ script:
           if (t.is_valid()) {
             int h = t.hour % 12;
             if (h == 0) h = 12;
-            lcd->printf(150, 118, id(font_clock), fg, TextAlign::CENTER, "%d:%02d", h, t.minute);
-            lcd->printf(312, 150, id(font_ampm), dim, TextAlign::BASELINE_RIGHT, "%s", t.hour >= 12 ? "PM" : "AM");
+            // Time centered; AM/PM sits below it, right-aligned to the time's right edge, so it never
+            // overlaps a digit (e.g. "10:49").
+            char hm[8];
+            snprintf(hm, sizeof(hm), "%d:%02d", h, t.minute);
+            lcd->print(160, 108, id(font_clock), fg, TextAlign::CENTER, hm);
+            int bx, by, bw, bh;
+            lcd->get_text_bounds(160, 108, hm, id(font_clock), TextAlign::CENTER, &bx, &by, &bw, &bh);
+            lcd->printf(bx + bw - 4, 156, id(font_ampm), dim, TextAlign::TOP_RIGHT, "%s", t.hour >= 12 ? "PM" : "AM");
             std::string d = t.strftime("%A, %B ") + std::to_string(t.day_of_month);
             lcd->printf(160, 212, id(font_date), dim, TextAlign::CENTER, "%s", d.c_str());
           } else {
@@ -959,7 +965,7 @@ font:
       family: ${font_family}
       weight: 400
     id: font_ampm
-    size: 30
+    size: 22
     glyphs: "AMP"
   - file:
       type: gfonts

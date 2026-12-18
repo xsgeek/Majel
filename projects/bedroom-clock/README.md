@@ -21,7 +21,7 @@ It is the official ESPHome BOX-3 voice assistant config
 ([esphome/wake-word-voice-assistants](https://github.com/esphome/wake-word-voice-assistants), Apache-2.0) with these changes,
 each marked `CLOCK:` in the file:
 
-- **Clock face** on the idle screen: large 12-hour time, AM/PM, and the date. The time comes from Home Assistant, so it
+- **Clock face** on the idle screen: large 12-hour time, a small AM/PM under its right edge, and the date. The time comes from Home Assistant, so it
   follows HA's time zone. The clock stays on screen if Wi-Fi or HA drops, with a small "no HA" / "no Wi-Fi" note. A timer
   still shows its usual progress bar and countdown.
 - **Auto dimming** on a schedule: a day brightness and a (much lower) night brightness, switching at the night start and end
@@ -46,7 +46,7 @@ Controls that appear in Home Assistant on the device (config section):
 |---|---|---|
 | Dim mode | Auto (schedule), Day, or Night | Auto |
 | Day brightness | % | 70 |
-| Night brightness | % (1–30) | 15 |
+| Night brightness | % (1–30) | 15 (we run it at 5) |
 | Night starts / Night ends | schedule | 22:00 / 06:30 |
 | Screen | the usual on/off switch (same as the top-left button); the dimming leaves it alone while off | |
 | Wake sound | beep when a wake word is heard | on |
@@ -84,3 +84,8 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 - [ ] Light-sensor dimming with an I²C lux sensor on the DOCK header
 - [ ] Sun-based schedule (sunset/sunrise) instead of fixed times
 - [ ] Alarm or next calendar event on screen
+
+## Hardware notes
+
+- The top-center button is the hardware mic mute; the firmware only sees its state.
+- The green power LED on top is not wired to a GPIO, so it can't be dimmed in software. Cover it if it bothers you at night.
