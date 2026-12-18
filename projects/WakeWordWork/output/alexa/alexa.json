@@ -1,7 +1,7 @@
 {
   "type": "micro",
   "wake_word": "Alexa",
-  "author": "Matthew Hintzen",
+  "author": "xsgeek",
   "model": "alexa.tflite",
   "trained_languages": [
     "en"

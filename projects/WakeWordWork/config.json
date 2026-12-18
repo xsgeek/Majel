@@ -15,7 +15,7 @@
   "TRAINING_STEPS": 10000,
   "EVAL_STEP_INTERVAL": 2000,
   "USE_DINNER_PARTY_EVAL": true,
-  "AUTHOR": "Matthew Hintzen",
+  "AUTHOR": "xsgeek",
   "WAKE_WORD_DISPLAY": "Alexa",
   "VOICES": [
     "en_US-john-medium"

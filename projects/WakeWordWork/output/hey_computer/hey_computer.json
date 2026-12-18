@@ -1,7 +1,7 @@
 {
   "type": "micro",
   "wake_word": "Hey Computer",
-  "author": "Matthew Hintzen",
+  "author": "xsgeek",
   "model": "hey_computer.tflite",
   "trained_languages": [
     "en"

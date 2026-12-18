@@ -1,7 +1,7 @@
 {
   "type": "micro",
   "wake_word": "Computer On",
-  "author": "Matthew Hintzen",
+  "author": "xsgeek",
   "model": "computer_on.tflite",
   "trained_languages": [
     "en"
