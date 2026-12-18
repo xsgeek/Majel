@@ -1,0 +1,170 @@
+---
+# Ten Forward Thing: living room clock + Home Assistant voice assistant on an ESP32-S3-BOX-3
+# seated in the SENSOR dock.
+#
+# Everything the bedroom clock does (clock face, night dimming, "Oh, Thing" and the other wake
+# words, wake beep, tap to toggle the screen) comes from the bedroom config, pulled in as a package,
+# so a fix there reaches both boxes. This file only adds the SENSOR dock:
+#   - AHT30 temperature/humidity
+#   - AT581X mmWave radar: an occupancy sensor, and it can wake/blank the screen
+#   - IR transmitter and receiver, exposed to Home Assistant as an IR proxy
+# Pins come from Espressif's BSP; see ../README.md.
+#
+# Put the wake beep at esphome/sounds/wake.mp3 next to this file before building (not in the repo).
+
+substitutions:
+  friendly_name: Ten Forward Thing
+
+packages:
+  clock: !include ../../bedroom-clock/esphome/readyroom-thing.yaml
+
+# ---- SENSOR dock ----
+
+i2c:
+  - id: i2c_dock
+    scl: GPIO40
+    sda: GPIO41
+    frequency: 100kHz
+
+sensor:
+  - platform: aht10
+    variant: AHT20  # the AHT30 answers like an AHT20 (Espressif drives it with its AHT20 driver)
+    i2c_id: i2c_dock
+    update_interval: 60s
+    temperature:
+      name: Temperature
+      id: dock_temperature
+      filters:
+        - offset: !lambda return id(temperature_offset).state;
+    humidity:
+      name: Humidity
+      id: dock_humidity
+
+number:
+  - platform: template
+    name: Temperature offset
+    id: temperature_offset
+    icon: "mdi:thermometer-lines"
+    entity_category: config
+    unit_of_measurement: "°C"
+    min_value: -10
+    max_value: 10
+    step: 0.1
+    initial_value: 0
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: Screen off after
+    id: presence_off_minutes
+    icon: "mdi:timer-outline"
+    entity_category: config
+    unit_of_measurement: min
+    min_value: 1
+    max_value: 120
+    step: 1
+    initial_value: 10
+    optimistic: true
+    restore_value: true
+
+at581x:
+  id: radar
+  i2c_id: i2c_dock
+
+binary_sensor:
+  - platform: gpio
+    pin: GPIO21
+    name: Presence
+    id: presence
+    device_class: occupancy
+    filters:
+      - delayed_off: 30s  # the radar output drops briefly when someone sits still
+    on_press:
+      - script.stop: presence_screen_off
+      - if:
+          condition:
+            lambda: return id(screen_blanked_by_radar);
+          then:
+            - lambda: id(screen_blanked_by_radar) = false;
+            - light.turn_on: led
+            - script.execute: update_dimming
+    on_release:
+      - if:
+          condition:
+            switch.is_on: presence_screen
+          then:
+            - script.execute: presence_screen_off
+
+globals:
+  - id: screen_blanked_by_radar
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  # Blank the screen once the room has been empty for "Screen off after" minutes. Only a screen
+  # blanked this way comes back on with presence; one turned off by a tap stays off.
+  - id: presence_screen_off
+    mode: restart
+    then:
+      - delay: !lambda return (uint32_t) (id(presence_off_minutes).state * 60000);
+      - if:
+          condition:
+            and:
+              - switch.is_on: presence_screen
+              - light.is_on: led
+          then:
+            - lambda: id(screen_blanked_by_radar) = true;
+            - light.turn_off: led
+
+switch:
+  - platform: template
+    name: Presence screen
+    id: presence_screen
+    icon: "mdi:motion-sensor"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_off:
+      - script.stop: presence_screen_off
+      - if:
+          condition:
+            lambda: return id(screen_blanked_by_radar);
+          then:
+            - lambda: id(screen_blanked_by_radar) = false;
+            - light.turn_on: led
+            - script.execute: update_dimming
+  - platform: at581x
+    at581x_id: radar
+    name: Radar
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+  # GPIO44 low switches the IR emitter on (Espressif's demo does the same).
+  - platform: gpio
+    id: ir_tx_enable
+    pin:
+      number: GPIO44
+      inverted: true
+    restore_mode: ALWAYS_ON
+    internal: true
+
+# IR: Home Assistant learns and sends codes through the ESPHome IR proxy, no reflash needed.
+remote_receiver:
+  id: ir_rx
+  pin:
+    number: GPIO38
+    inverted: true
+
+remote_transmitter:
+  - id: ir_tx
+    pin: GPIO39
+    carrier_duty_percent: 50%
+    non_blocking: true
+
+infrared:
+  - platform: ir_rf_proxy
+    name: IR Transmitter
+    remote_transmitter_id: ir_tx
+  - platform: ir_rf_proxy
+    name: IR Receiver
+    receiver_frequency: 38kHz
+    remote_receiver_id: ir_rx

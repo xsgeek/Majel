@@ -40,6 +40,8 @@ each marked `CLOCK:` in the file:
   the device's two Wake word selects in HA (we run Oh, Thing first and Alexa second).
 
 Note: `readyroom-thing.yaml` is now edited directly. It is no longer regenerated from the upstream file.
+[Ten Forward](../ten-forward) pulls this whole file in as a package, so a change here reaches both boxes: rebuild
+and flash both.
 
 Controls that appear in Home Assistant on the device (config section):
 

@@ -19,14 +19,48 @@ Clock and Home Assistant voice assistant for the living room, plus IR remote con
   | IR receiver | IR67-21C/TR8 | GPIO38 |
   | microSD, 18650 battery slot, charge switch | | not used |
 
-## Plan
+## Status
 
-- [ ] Shared clock + voice config with the bedroom clock (see `shared/`)
-- [ ] IR receiver: learn codes from existing remotes
-- [ ] IR transmitter: expose TV / soundbar / AC commands to HA as buttons or scripts
-- [ ] Media player entity for TTS, announcements and alerts (speaker is small, so not for music)
-- [ ] Radar presence: wake the screen when someone's there, blank it when the room is empty; expose as an HA occupancy sensor
-- [ ] Temperature/humidity sensors to HA
+1. **Done:** flashed with Home Assistant's stock voice assistant firmware over USB (straight into the main unit, not
+   through the dock) and added to HA as **Ten Forward Thing**, area Living Room.
+2. **Done:** [`esphome/ten-forward-thing.yaml`](esphome/ten-forward-thing.yaml) flashed over Wi-Fi. It pulls in the
+   whole bedroom clock config as a package (clock face, night dimming, "Oh, Thing" and the other wake words, wake beep,
+   tap to toggle the screen) and adds the SENSOR dock.
+3. Next: seat it in the dock and check the sensors; learn IR codes from the living room remotes.
+
+## What the dock adds
+
+| Entity | What it does | Default |
+|---|---|---|
+| Temperature, Humidity | AHT30 readings, every 60 s | |
+| Temperature offset | corrects for the box's own warmth | 0 °C |
+| Presence | radar occupancy sensor (stays on 30 s after the last movement) | |
+| Radar | turns the radar on or off | on |
+| Presence screen | blank the screen when the room is empty, wake it when someone comes in | on |
+| Screen off after | how long the room must be empty before the screen blanks | 10 min |
+| IR Transmitter, IR Receiver | ESPHome IR proxy: Home Assistant learns and sends remote codes, no reflash needed | |
+
+A screen you turn off with a tap stays off; only a screen the radar blanked comes back with presence.
+
+The voice light commands ("Lights", "Light on", "Light 35%", "Light off") work here too: they act on the light with
+the **Main light** label in the box's area.
+
+## Installing it
+
+Build it the same way as the bedroom clock (see [its README](../bedroom-clock/README.md#installing-it)): put the wake
+beep at `esphome/sounds/wake.mp3` here as well, then
+
+```sh
+esphome run esphome/ten-forward-thing.yaml
+```
+
+The include path to the bedroom config and the wake word paths are relative, so build from a full checkout.
+Checked: compiles with ESPHome 2026.12.0, about 58% of flash and 39% of RAM.
+
+## Still to do
+
+- [ ] IR: learn codes from the living room remotes (TV, soundbar, AC) and add them to HA
+- [ ] Media player role: the speaker is small, so announcements and alerts only
 
 ## Open questions
 
