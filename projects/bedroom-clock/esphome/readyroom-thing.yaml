@@ -188,6 +188,7 @@ speaker:
     channel: left
     audio_dac: es8311_dac
     buffer_duration: 100ms
+    timeout: 10ms  # CLOCK: free the shared I2S bus right after a sound, so the mic can start
 
 media_player:
   - platform: speaker
@@ -232,10 +233,13 @@ media_player:
             - script.execute: draw_display
     on_idle:
       # Since VA isn't running, this is the end of user-intiated media playback. Restart the wake word.
+      # CLOCK: unless it's the wake beep ending; the assistant starts right after it.
       - if:
           condition:
-            not:
-              voice_assistant.is_running:
+            and:
+              - not:
+                  voice_assistant.is_running:
+              - lambda: return !id(wake_beep_playing);
           then:
             - script.execute: start_wake_word
             - script.execute: set_idle_or_mute_phase
@@ -252,8 +256,12 @@ micro_wake_word:
     - model: ../../../shared/wake-words/computer_on/computer_on.json
     - model: ../../../shared/wake-words/alexa/alexa.json
   on_wake_word_detected:
-    # CLOCK: play the wake beep and start listening at once, with no pause, so words
-    # spoken straight after the wake word aren't cut off.
+    # CLOCK: the mic and speaker share one I2S bus and can't run at once. Play the wake beep,
+    # wait for it to end, then start the assistant, so its mic opens on a free bus (the
+    # speaker's timeout is cut to 10ms for this). Listening starts ~0.35s after the wake word.
+    # Starting the mic during the beep either kills the beep ("Parent bus is busy") or makes
+    # the mic retry a second later, losing the first words. wake_beep_playing stops on_idle
+    # from restarting wake word detection in the gap.
     - if:
         condition:
           switch.is_on: wake_sound
@@ -261,6 +269,17 @@ micro_wake_word:
           - media_player.speaker.play_on_device_media_file:
               media_file: wake_word_triggered_sound
               announcement: true
+          - lambda: id(wake_beep_playing) = true;
+          - wait_until:
+              condition:
+                media_player.is_announcing: speaker_media_player
+              timeout: 300ms
+          - wait_until:
+              condition:
+                not:
+                  media_player.is_announcing: speaker_media_player
+              timeout: 1500ms
+          - lambda: id(wake_beep_playing) = false;
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
@@ -855,6 +874,10 @@ datetime:
       - script.execute: update_dimming
 
 globals:
+  - id: wake_beep_playing  # CLOCK: see on_wake_word_detected
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: init_in_progress
     type: bool
     restore_value: false
