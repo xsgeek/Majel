@@ -112,8 +112,7 @@ binary_sensor:
           - ON for at least 50ms
           - OFF for at least 50ms
         then:
-          - switch.turn_off: timer_ringing
-          - script.execute: peek  # CLOCK: tap the top-left button to brighten briefly
+          - script.execute: screen_tap  # CLOCK: same as tapping the touchscreen
       - timing:
           - ON for at least 10s
         then:
@@ -139,6 +138,15 @@ i2c:
   - id: i2c_adc_dac
     scl: GPIO18
     sda: GPIO8
+
+# CLOCK: GT911 touch controller; any tap toggles the screen (works while the backlight is off)
+touchscreen:
+  - platform: gt911
+    id: box_touch
+    i2c_id: i2c_adc_dac
+    interrupt_pin: GPIO3
+    on_release:
+      - script.execute: screen_tap
 
 i2s_audio:
   - id: i2s_audio_bus
@@ -195,6 +203,10 @@ media_player:
     files:
       - id: timer_finished_sound
         file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/timer_finished.flac
+      # CLOCK: beep played the moment a wake word is heard. Not in the repo: put your own file at
+      # sounds/wake.mp3 next to this YAML (the folder is git-ignored).
+      - id: wake_word_triggered_sound
+        file: sounds/wake.mp3
     on_announcement:
       # Stop the wake word (mWW or VA) if the mic is capturing
       - if:
@@ -239,6 +251,15 @@ micro_wake_word:
     - model: ../../../shared/wake-words/computer_on/computer_on.json
     - model: ../../../shared/wake-words/alexa/alexa.json
   on_wake_word_detected:
+    # CLOCK: play the wake beep first (like the Voice PE does), then start listening
+    - if:
+        condition:
+          switch.is_on: wake_sound
+        then:
+          - media_player.speaker.play_on_device_media_file:
+              media_file: wake_word_triggered_sound
+              announcement: true
+          - delay: 300ms
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
@@ -599,6 +620,21 @@ script:
           lcd->printf(160, 150, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
           lcd->printf(160, 175, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
 
+  # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = back to its
+  # last brightness. If a timer is ringing, the tap only silences it.
+  - id: screen_tap
+    mode: single
+    then:
+      - if:
+          condition:
+            switch.is_on: timer_ringing
+          then:
+            - switch.turn_off: timer_ringing
+          else:
+            - light.toggle: led
+            - script.execute: update_dimming
+      - delay: 300ms  # ignore a bouncy double tap
+
   - id: update_dimming
     then:
       - lambda: |-
@@ -618,7 +654,6 @@ script:
           }
           id(is_night) = night;
           float pct = night ? id(night_brightness).state : id(day_brightness).state;
-          if (id(peek_active)) pct = id(day_brightness).state;
           if (id(led).remote_values.is_on()) {  // respect the Screen switch being turned off
             auto call = id(led).make_call();
             call.set_state(true);
@@ -626,16 +661,6 @@ script:
             call.set_transition_length(1500);
             call.perform();
           }
-
-  - id: peek
-    mode: restart
-    then:
-      - lambda: id(peek_active) = true;
-      - script.execute: update_dimming
-      - delay: 20s
-      - lambda: id(peek_active) = false;
-      - script.execute: update_dimming
-      - script.execute: draw_display
 
 switch:
   - platform: gpio
@@ -661,6 +686,13 @@ switch:
       - microphone.mute:
       - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
       - script.execute: draw_display
+  - platform: template  # CLOCK: turn the wake beep on/off from Home Assistant
+    name: Wake sound
+    id: wake_sound
+    icon: "mdi:bullhorn"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
   - platform: template
     id: timer_ringing
     optimistic: true
@@ -828,10 +860,6 @@ globals:
     type: bool
     restore_value: false
     initial_value: "true"
-  - id: peek_active  # CLOCK
-    type: bool
-    restore_value: false
-    initial_value: "false"
   - id: global_first_active_timer
     type: voice_assistant::Timer
     restore_value: false

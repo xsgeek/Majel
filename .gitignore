@@ -4,6 +4,9 @@ secrets.json
 *.env
 .env*
 
+# Local sound files for ESPHome devices (may be copyrighted; not published)
+projects/*/esphome/sounds/
+
 # ESPHome build output
 .esphome/
 **/.esphome/

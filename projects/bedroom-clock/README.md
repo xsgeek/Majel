@@ -28,7 +28,12 @@ each marked `CLOCK:` in the file:
   times. The backlight fades over 1.5 s. Until the clock has synced after a power cut it stays at night brightness.
 - **Night look:** at night the clock is dim red on black, and the voice states (listening, thinking, replying, error,
   timer finished) use a plain dark page in place of the bright daytime illustrations.
-- **Peek:** tap the top-left button to show the day brightness for 20 s.
+- **Tap to toggle the screen:** tap anywhere on the touchscreen (or press the top-left side button) to turn the screen
+  off or back on; it returns to the brightness it had. If a timer is ringing, the tap only silences it. Holding the
+  top-left button for 10 s still does a factory reset. The top-center button is the hardware mic mute and can't be
+  reused.
+- **Wake beep:** a short sound plays the moment a wake word is heard, then the box listens. Switch it off with
+  **Wake sound** in HA. The sound file is not in this repo (see "Installing it").
 - **Mute** keeps the clock visible and adds a "MIC OFF" note.
 - **Custom wake words "Computer On" and "Alexa":** models from [`shared/wake-words`](../../shared/wake-words), offered
   alongside Okay Nabu, Hey Mycroft and Hey Jarvis. Pick them in the device's two Wake word selects in HA.
@@ -43,7 +48,8 @@ Controls that appear in Home Assistant on the device (config section):
 | Day brightness | % | 70 |
 | Night brightness | % (1–30) | 15 |
 | Night starts / Night ends | schedule | 22:00 / 06:30 |
-| Screen | the usual on/off switch; the dimming leaves it alone while off | |
+| Screen | the usual on/off switch (same as the top-left button); the dimming leaves it alone while off | |
+| Wake sound | beep when a wake word is heard | on |
 
 Everything stays adjustable from HA, so there's no need to reflash to change times or brightness.
 
@@ -57,6 +63,9 @@ cd projects/bedroom-clock/esphome
 esphome run readyroom-thing.yaml --device esp32-s3-box-3-XXXXXX.local   # XXXXXX = last six digits of the box's MAC
 ```
 
+Before building, put the wake beep at `esphome/sounds/wake.mp3` (MP3, FLAC or WAV, keep it under a second). The
+`sounds/` folder is git-ignored, so use any sound you like without publishing it.
+
 Wi-Fi credentials are not in the file. The box keeps the ones it was set up with, so no `secrets.yaml` is needed.
 Over-the-air updates keep the box's existing Home Assistant connection.
 
@@ -67,7 +76,7 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 - **Not yet checked on the box:** night mode, timers and the dimming schedule. Open points: the layout (the active-timer box
   overlaps the top of the clock while a timer runs), whether the backlight flickers at very low brightness (try changing
   Night brightness, or the `ledc` frequency), and the colors at night.
-- Touch is not used: the top-left button handles the peek.
+- Touch: any tap toggles the screen; there are no on-screen buttons.
 - The speaker volume is not scheduled. Lower it at night from HA if needed.
 
 ## Ideas for later
@@ -75,4 +84,3 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 - [ ] Light-sensor dimming with an I²C lux sensor on the DOCK header
 - [ ] Sun-based schedule (sunset/sunrise) instead of fixed times
 - [ ] Alarm or next calendar event on screen
-- [ ] Touch to wake
