@@ -247,7 +247,8 @@ micro_wake_word:
     - okay_nabu
     - hey_mycroft
     - hey_jarvis
-    # CLOCK: custom "Computer On" wake word, trained locally (see shared/wake-words).
+    # CLOCK: custom wake words, trained locally (see shared/wake-words).
+    - model: ../../../shared/wake-words/oh_thing/oh_thing.json
     - model: ../../../shared/wake-words/computer_on/computer_on.json
     - model: ../../../shared/wake-words/alexa/alexa.json
   on_wake_word_detected:

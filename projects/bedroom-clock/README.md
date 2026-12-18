@@ -35,8 +35,9 @@ each marked `CLOCK:` in the file:
 - **Wake beep:** a short sound plays the moment a wake word is heard, then the box listens. Switch it off with
   **Wake sound** in HA. The sound file is not in this repo (see "Installing it").
 - **Mute** keeps the clock visible and adds a "MIC OFF" note.
-- **Custom wake words "Computer On" and "Alexa":** models from [`shared/wake-words`](../../shared/wake-words), offered
-  alongside Okay Nabu, Hey Mycroft and Hey Jarvis. Pick them in the device's two Wake word selects in HA.
+- **Custom wake words "Oh, Thing", "Computer On" and "Alexa":** models from
+  [`shared/wake-words`](../../shared/wake-words), offered alongside Okay Nabu, Hey Mycroft and Hey Jarvis. Pick them in
+  the device's two Wake word selects in HA (we run Oh, Thing first and Alexa second).
 
 Note: `readyroom-thing.yaml` is now edited directly. It is no longer regenerated from the upstream file.
 

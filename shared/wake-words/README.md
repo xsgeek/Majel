@@ -32,3 +32,13 @@ Then pick it in Home Assistant from the device's **Wake word** select.
   Lower cutoffs add false wakes (0.92 gives 0.19 per hour; 0.79 gives 0.38).
 - **Manifest settings:** `probability_cutoff` 0.95, `tensor_arena_size` 45000.
 - **Tuning and licensing:** the same as computer_on above.
+
+## oh_thing: "Oh, Thing"
+
+- **Purpose:** the house's own wake word; the primary on ReadyRoom Thing.
+- **Training:** trained 2026-12-18 with the same pipeline as computer_on. Size 61 KB. Only the `.tflite` and `.json`
+  are kept here (the training weights, ROC sweep and sample yaml stay on the training machine).
+- **Test results (synthetic test set):** at cutoff 0.97, 10% missed wakes and 0 false wakes per hour on the ambient
+  set. 0.95 gives 8.6% missed and 0.19 false wakes per hour; 0.83 gives 6.7% and 0.38.
+- **Manifest settings:** `probability_cutoff` 0.97, `sliding_window_size` 8, `tensor_arena_size` 45000.
+- **Tuning and licensing:** the same as computer_on above. If it misses you, try 0.95 first.
