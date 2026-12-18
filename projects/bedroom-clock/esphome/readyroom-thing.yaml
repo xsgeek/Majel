@@ -252,7 +252,8 @@ micro_wake_word:
     - model: ../../../shared/wake-words/computer_on/computer_on.json
     - model: ../../../shared/wake-words/alexa/alexa.json
   on_wake_word_detected:
-    # CLOCK: play the wake beep first (like the Voice PE does), then start listening
+    # CLOCK: play the wake beep and start listening at once, with no pause, so words
+    # spoken straight after the wake word aren't cut off.
     - if:
         condition:
           switch.is_on: wake_sound
@@ -260,7 +261,6 @@ micro_wake_word:
           - media_player.speaker.play_on_device_media_file:
               media_file: wake_word_triggered_sound
               announcement: true
-          - delay: 300ms
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 

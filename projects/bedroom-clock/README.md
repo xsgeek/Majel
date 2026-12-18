@@ -32,7 +32,7 @@ each marked `CLOCK:` in the file:
   off or back on; it returns to the brightness it had. If a timer is ringing, the tap only silences it. Holding the
   top-left button for 10 s still does a factory reset. The top-center button is the hardware mic mute and can't be
   reused.
-- **Wake beep:** a short sound plays the moment a wake word is heard, then the box listens. Switch it off with
+- **Wake beep:** a short sound plays the moment a wake word is heard, and the box starts listening at the same time (no pause, so you can talk straight through). Switch it off with
   **Wake sound** in HA. The sound file is not in this repo (see "Installing it").
 - **Mute** keeps the clock visible and adds a "MIC OFF" note.
 - **Custom wake words "Oh, Thing", "Computer On" and "Alexa":** models from
