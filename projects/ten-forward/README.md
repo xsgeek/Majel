@@ -6,8 +6,18 @@ Clock and Home Assistant voice assistant for the living room, plus IR remote con
 
 - Espressif ESP32-S3-BOX-3 full kit ([Adafruit 5835](https://www.adafruit.com/product/5835)): same main unit as the
   bedroom clock, plus the SENSOR dock with IR transmitter/receiver, mmWave radar and temperature/humidity sensor
-- Sensor dock pin assignments still to be confirmed against the
-  [espressif/esp-box](https://github.com/espressif/esp-box) schematics
+- SENSOR dock parts and pins, from Espressif's BSP
+  ([`components/bsp/include/bsp_board.h`](https://github.com/espressif/esp-box/blob/master/components/bsp/include/bsp_board.h)
+  and `esp32_bsp_sensor.c`):
+
+  | Part | Chip | Connection |
+  |---|---|---|
+  | Dock I2C bus | | SCL GPIO40, SDA GPIO41 |
+  | Temperature/humidity | AHT30 (driven as AHT20) | I2C, AHT20 address |
+  | mmWave radar (5.8 GHz, ~2 m) | MS58-3909S68U4 (AT581X) | I2C for settings; presence output GPIO21 |
+  | IR transmitter | IRM-H638T | GPIO39; GPIO44 low enables IR TX |
+  | IR receiver | IR67-21C/TR8 | GPIO38 |
+  | microSD, 18650 battery slot, charge switch | | not used |
 
 ## Plan
 
