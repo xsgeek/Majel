@@ -85,6 +85,7 @@ logger:
   hardware_uart: USB_SERIAL_JTAG
 
 wifi:
+  power_save_mode: none  # CLOCK: always on mains power; don't let the radio doze
   ap:
   on_connect:
     - script.execute: draw_display
