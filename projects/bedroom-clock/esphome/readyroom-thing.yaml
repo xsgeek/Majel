@@ -139,13 +139,18 @@ i2c:
     scl: GPIO18
     sda: GPIO8
 
-# CLOCK: GT911 touch controller; any tap toggles the screen (works while the backlight is off)
+# CLOCK: GT911 touch controller; any tap toggles the screen (works while the backlight is off).
+# The chip shares its reset line with the display and picks its I2C address (0x5D or 0x14) at every
+# reset, so it must be set up after the display (priority 600). Otherwise the display's reset can move
+# it to the other address, and every tap is lost until the next restart.
 touchscreen:
   - platform: gt911
     id: box_touch
     i2c_id: i2c_adc_dac
     interrupt_pin: GPIO3
+    setup_priority: 500
     on_release:
+      - logger.log: "Screen tapped"
       - script.execute: screen_tap
 
 i2s_audio:

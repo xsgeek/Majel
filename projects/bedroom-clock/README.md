@@ -79,7 +79,8 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 - **Not yet checked on the box:** night mode, timers and the dimming schedule. Open points: the layout (the active-timer box
   overlaps the top of the clock while a timer runs), whether the backlight flickers at very low brightness (try changing
   Night brightness, or the `ledc` frequency), and the colors at night.
-- Touch: any tap toggles the screen; there are no on-screen buttons.
+- Touch: any tap toggles the screen; there are no on-screen buttons. The touch chip shares its reset line with the display,
+  so the firmware sets it up after the display (`setup_priority: 500`). Keep that, or taps stop working after some restarts.
 - The speaker volume is not scheduled. Lower it at night from HA if needed.
 
 ## Ideas for later
