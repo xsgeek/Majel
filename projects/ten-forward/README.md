@@ -24,7 +24,7 @@ Clock and Home Assistant voice assistant for the living room, plus IR remote con
 1. **Done:** flashed with Home Assistant's stock voice assistant firmware over USB (straight into the main unit, not
    through the dock) and added to HA as **Ten Forward Thing**, area Great Room.
 2. **Done:** [`esphome/ten-forward-thing.yaml`](esphome/ten-forward-thing.yaml) flashed over Wi-Fi. It pulls in the
-   whole bedroom clock config as a package (clock face, night dimming, "Oh, Thing" and the other wake words, wake beep,
+   whole bedroom clock config as a package (clock face, Screen color and Screen brightness controls, "Oh, Thing" and the other wake words, wake beep,
    tap to toggle the screen) and adds the SENSOR dock.
 3. Next: seat it in the dock and check the sensors; learn IR codes from the living room remotes.
 
