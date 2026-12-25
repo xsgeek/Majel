@@ -134,6 +134,8 @@ light:
     restore_mode: RESTORE_DEFAULT_ON
     default_transition_length: 250ms
     gamma_correct: 1.0  # CLOCK: linear, so a few percent is still visible at night
+    on_turn_on:
+      - script.execute: apply_brightness  # CLOCK: always come on at Screen brightness
 
 i2c:
   - id: i2c_adc_dac
@@ -596,12 +598,12 @@ script:
           else:
             - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
 
-  # ---- CLOCK: clock drawing, dimming and night mode ----
+  # ---- CLOCK: clock drawing and the red look ----
   - id: draw_clock
     then:
       - lambda: |-
           auto *lcd = id(s3_box_lcd);
-          bool night = id(is_night);
+          bool night = (id(screen_color).current_option() == "Red");  // red on black, or white
           Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
           Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
           Color warn = night ? Color(170, 0, 0) : Color(230, 120, 0);
@@ -632,7 +634,7 @@ script:
             lcd->printf(312, 6, id(font_small), warn, TextAlign::TOP_RIGHT, "no HA");
           }
 
-  # Simple dark page for voice states at night (the daytime illustrations are bright white)
+  # Simple dark page for voice states while the screen is red (the usual illustrations are bright white)
   - id: draw_night_voice
     then:
       - lambda: |-
@@ -652,8 +654,8 @@ script:
           lcd->printf(160, 150, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
           lcd->printf(160, 175, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
 
-  # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = back to its
-  # last brightness. If a timer is ringing, the tap only silences it.
+  # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = Screen
+  # brightness. If a timer is ringing, the tap only silences it.
   - id: screen_tap
     mode: single
     then:
@@ -664,35 +666,20 @@ script:
             - switch.turn_off: timer_ringing
           else:
             - light.toggle: led
-            - script.execute: update_dimming
       - delay: 300ms  # ignore a bouncy double tap
 
-  - id: update_dimming
+  # CLOCK: Home Assistant decides when; the clock only applies Screen brightness while the screen is on.
+  - id: apply_brightness
+    mode: restart
     then:
       - lambda: |-
-          bool night = false;
-          if (id(dim_mode).current_option() == "Night") {
-            night = true;
-          } else if (id(dim_mode).current_option() == "Auto") {
-            auto t = id(ha_time).now();
-            if (!t.is_valid()) {
-              night = true;  // before the first time sync (e.g. after a power cut) stay dark
-            } else {
-              int now_m = t.hour * 60 + t.minute;
-              int s = id(night_start).hour * 60 + id(night_start).minute;
-              int e = id(night_end).hour * 60 + id(night_end).minute;
-              night = (s <= e) ? (now_m >= s && now_m < e) : (now_m >= s || now_m < e);
-            }
-          }
-          id(is_night) = night;
-          float pct = night ? id(night_brightness).state : id(day_brightness).state;
-          if (id(led).remote_values.is_on()) {  // respect the Screen switch being turned off
-            auto call = id(led).make_call();
-            call.set_state(true);
-            call.set_brightness(pct / 100.0f);
-            call.set_transition_length(1500);
-            call.perform();
-          }
+          if (!id(led).remote_values.is_on()) return;  // leave a screen that is off alone
+          float want = id(screen_brightness).state / 100.0f;
+          if (std::fabs(id(led).remote_values.get_brightness() - want) < 0.005f) return;
+          auto call = id(led).make_call();
+          call.set_brightness(want);
+          call.set_transition_length(1500);
+          call.perform();
 
 switch:
   - platform: gpio
@@ -758,20 +745,18 @@ switch:
       - switch.turn_off: timer_ringing
 
 select:
-  - platform: template
+  - platform: template  # CLOCK: set by Home Assistant (schedules live there)
     entity_category: config
-    name: Dim mode
-    id: dim_mode
-    icon: "mdi:brightness-auto"
+    name: Screen color
+    id: screen_color
+    icon: "mdi:palette"
     optimistic: true
     restore_value: true
     options:
-      - Auto
-      - Day
-      - Night
-    initial_option: Auto
+      - White
+      - Red
+    initial_option: Red
     on_value:
-      - script.execute: update_dimming
       - script.execute: draw_display
   - platform: template
     entity_category: config
@@ -816,68 +801,32 @@ select:
                       then:
                         - micro_wake_word.start
 
-# ---- CLOCK: time, dimming schedule and controls (all adjustable from Home Assistant) ----
+# ---- CLOCK: time and screen brightness (when to change them is up to Home Assistant) ----
 time:
   - platform: homeassistant
     id: ha_time
     on_time_sync:
-      - script.execute: update_dimming
       - script.execute: draw_display
     on_time:
       - seconds: 0
         then:
-          - script.execute: update_dimming
           - script.execute: draw_display
 
 number:
   - platform: template
-    name: Day brightness
-    id: day_brightness
-    entity_category: config
-    unit_of_measurement: "%"
-    min_value: 5
-    max_value: 100
-    step: 5
-    initial_value: 70
-    optimistic: true
-    restore_value: true
-    on_value:
-      - script.execute: update_dimming
-  - platform: template
-    name: Night brightness
-    id: night_brightness
+    name: Screen brightness
+    id: screen_brightness
+    icon: "mdi:brightness-6"
     entity_category: config
     unit_of_measurement: "%"
     min_value: 1
-    max_value: 30
+    max_value: 100
     step: 1
-    initial_value: 15
+    initial_value: 5
     optimistic: true
     restore_value: true
     on_value:
-      - script.execute: update_dimming
-
-datetime:
-  - platform: template
-    name: Night starts
-    id: night_start
-    type: time
-    entity_category: config
-    initial_value: "22:00:00"
-    optimistic: true
-    restore_value: true
-    set_action:
-      - script.execute: update_dimming
-  - platform: template
-    name: Night ends
-    id: night_end
-    type: time
-    entity_category: config
-    initial_value: "06:30:00"
-    optimistic: true
-    restore_value: true
-    set_action:
-      - script.execute: update_dimming
+      - script.execute: apply_brightness
 
 globals:
   - id: wake_beep_playing  # CLOCK: see on_wake_word_detected
@@ -892,10 +841,6 @@ globals:
     type: int
     restore_value: false
     initial_value: ${voice_assist_not_ready_phase_id}
-  - id: is_night  # CLOCK
-    type: bool
-    restore_value: false
-    initial_value: "true"
   - id: global_first_active_timer
     type: voice_assistant::Timer
     restore_value: false
@@ -1078,13 +1023,13 @@ display:
           id(draw_active_timer_widget).execute();
       - id: listening_page
         lambda: |-
-          if (id(is_night)) { id(draw_night_voice).execute(); return; }
+          if (id(screen_color).current_option() == "Red") { id(draw_night_voice).execute(); return; }
           it.fill(id(listening_color));
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_listening), ImageAlign::CENTER);
           id(draw_timer_timeline).execute();
       - id: thinking_page
         lambda: |-
-          if (id(is_night)) { id(draw_night_voice).execute(); return; }
+          if (id(screen_color).current_option() == "Red") { id(draw_night_voice).execute(); return; }
           it.fill(id(thinking_color));
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_thinking), ImageAlign::CENTER);
           it.filled_rectangle(20 , 20 , 280 , 30 , Color::WHITE );
@@ -1093,7 +1038,7 @@ display:
           id(draw_timer_timeline).execute();
       - id: replying_page
         lambda: |-
-          if (id(is_night)) { id(draw_night_voice).execute(); return; }
+          if (id(screen_color).current_option() == "Red") { id(draw_night_voice).execute(); return; }
           it.fill(id(replying_color));
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_replying), ImageAlign::CENTER);
           it.filled_rectangle(20 , 20 , 280 , 30 , Color::WHITE );
@@ -1105,12 +1050,12 @@ display:
           id(draw_timer_timeline).execute();
       - id: timer_finished_page
         lambda: |-
-          if (id(is_night)) { id(draw_night_voice).execute(); return; }
+          if (id(screen_color).current_option() == "Red") { id(draw_night_voice).execute(); return; }
           it.fill(id(idle_color));
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_timer_finished), ImageAlign::CENTER);
       - id: error_page
         lambda: |-
-          if (id(is_night)) { id(draw_night_voice).execute(); return; }
+          if (id(screen_color).current_option() == "Red") { id(draw_night_voice).execute(); return; }
           it.fill(id(error_color));
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_error), ImageAlign::CENTER);
       - id: no_ha_page

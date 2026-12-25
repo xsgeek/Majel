@@ -86,7 +86,6 @@ binary_sensor:
           then:
             - lambda: id(screen_blanked_by_radar) = false;
             - light.turn_on: led
-            - script.execute: update_dimming
     on_release:
       - if:
           condition:
@@ -132,7 +131,6 @@ switch:
           then:
             - lambda: id(screen_blanked_by_radar) = false;
             - light.turn_on: led
-            - script.execute: update_dimming
   - platform: at581x
     at581x_id: radar
     name: Radar
