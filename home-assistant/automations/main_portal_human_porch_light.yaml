@@ -48,7 +48,7 @@
             variables:
               message: '{% set h = now().hour %}{% if 8 <= h < 12 %}Good Morning{%
                 elif 12 <= h < 17 %}Good Afternoon{% elif 17 <= h < 20 %}Good Evening{%
-                else %}Please Do Not Disturb{% endif %}, FYI, you are being recorded.'
+                else %}Please Do Not Disturb{% endif %}, Be advised, you are being recorded.'
       - action: camera.record
         metadata: {}
         target:
