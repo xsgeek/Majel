@@ -118,6 +118,39 @@ binary_sensor:
           - ON for at least 10s
         then:
           - button.press: factory_reset_btn
+  # CLOCK: the top mute button is a hardware switch that cuts power to the microphone chip (ES7210).
+  # The chip forgets its setup when the power goes, so after unmuting it stays deaf until a restart.
+  # Watch the button (GPIO1, on = muted): stop listening while muted, and on unmute set the chip up
+  # again and restart wake word detection.
+  - platform: gpio
+    pin:
+      number: GPIO1
+      inverted: true
+    id: hw_mute
+    name: Mute button
+    icon: "mdi:microphone-off"
+    entity_category: diagnostic
+    filters:
+      - delayed_on_off: 100ms
+    on_press:
+      - logger.log: "Mute button: muted"
+      - script.execute: stop_wake_word
+      - script.execute: set_idle_or_mute_phase
+      - script.execute: draw_display
+    on_release:
+      - logger.log: "Mute button: unmuted, setting the microphone up again"
+      - script.execute: stop_wake_word
+      - wait_until:
+          condition:
+            not:
+              microphone.is_capturing: box_mic
+          timeout: 2s
+      - delay: 300ms  # let the chip's power settle
+      - lambda: id(es7210_adc).setup();
+      - delay: 100ms
+      - script.execute: start_wake_word
+      - script.execute: set_idle_or_mute_phase
+      - script.execute: draw_display
 
 output:
   - platform: ledc
@@ -592,7 +625,9 @@ script:
     then:
       - if:
           condition:
-            switch.is_off: mute
+            and:
+              - switch.is_off: mute
+              - binary_sensor.is_off: hw_mute
           then:
             - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
           else:
@@ -625,7 +660,7 @@ script:
           } else {
             lcd->printf(160, 120, id(font_date), dim, TextAlign::CENTER, "Waiting for the time...");
           }
-          if (id(mute).state) {
+          if (id(mute).state || id(hw_mute).state) {
             lcd->printf(8, 6, id(font_small), warn, TextAlign::TOP_LEFT, "MIC OFF");
           }
           if (!wifi::global_wifi_component->is_connected()) {

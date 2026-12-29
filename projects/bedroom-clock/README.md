@@ -35,7 +35,8 @@ each marked `CLOCK:` in the file:
   reused.
 - **Wake beep:** a short sound plays the moment a wake word is heard; the box starts listening the instant it ends (about 0.35 s after the wake word). The mic and speaker share one audio bus, so they can't run at the same time. Switch it off with
   **Wake sound** in HA. The sound file is not in this repo (see "Installing it").
-- **Mute** keeps the clock visible and adds a "MIC OFF" note.
+- **Mute** (the HA switch or the top-center button) keeps the clock visible and adds a "MIC OFF" note. The button's
+  state shows in HA as **Mute button**.
 - **Custom wake words "Oh, Thing", "Computer On" and "Alexa":** models from
   [`shared/wake-words`](../../shared/wake-words), offered alongside Okay Nabu, Hey Mycroft and Hey Jarvis. Pick them in
   the device's two Wake word selects in HA (we run Oh, Thing first and Alexa second).
@@ -105,5 +106,7 @@ Over-the-air updates keep the box's existing Home Assistant connection.
 
 ## Hardware notes
 
-- The top-center button is the hardware mic mute; the firmware only sees its state.
+- The top-center button is the hardware mic mute; the firmware only sees its state (GPIO1, high = muted). It cuts
+  power to the ES7210 mic chip, which forgets its setup, so without help the mic stays deaf after unmuting until a
+  restart. The firmware watches the button and, on unmute, sets the ES7210 up again and restarts wake word detection.
 - The green power LED on top is not wired to a GPIO, so it can't be dimmed in software. Cover it if it bothers you at night.
