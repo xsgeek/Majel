@@ -40,7 +40,9 @@ each marked `CLOCK:` in the file:
   on. Saying "never mind" while it listens also works (built into HA). For more phrases, see "Home Assistant side".
   Cancelling can't undo an action HA has already carried out.
 - **Mute** (the HA switch or the top-center button) keeps the clock visible and adds a "MIC OFF" note. The button's
-  state shows in HA as **Mute button**.
+  state shows in HA as **Mute button**. Unmuting with the button also clears the HA Mute switch, so pressing the
+  button twice always brings the mic back (we use this with a "good night" phrase that sets the HA Mute switch
+  without the button's red LED; HA clears it again at sunrise).
 - **Custom wake words "Oh, Thing", "Computer On" and "Alexa":** models from
   [`shared/wake-words`](../../shared/wake-words), offered alongside Okay Nabu, Hey Mycroft and Hey Jarvis. Pick them in
   the device's two Wake word selects in HA (we run Oh, Thing first and Alexa second).

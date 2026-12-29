@@ -162,6 +162,13 @@ binary_sensor:
       - delay: 300ms  # let the chip's power settle
       - lambda: id(es7210_adc).setup();
       - delay: 100ms
+      # CLOCK: unmuting with the button also clears the software Mute (e.g. set by "good night" in HA),
+      # so pressing the button twice always brings the mic back.
+      - if:
+          condition:
+            switch.is_on: mute
+          then:
+            - switch.turn_off: mute
       - script.execute: start_wake_word
       - script.execute: set_idle_or_mute_phase
       - script.execute: draw_display
