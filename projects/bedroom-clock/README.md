@@ -35,6 +35,10 @@ each marked `CLOCK:` in the file:
   reused.
 - **Wake beep:** a short sound plays the moment a wake word is heard; the box starts listening the instant it ends (about 0.35 s after the wake word). The mic and speaker share one audio bus, so they can't run at the same time. Switch it off with
   **Wake sound** in HA. The sound file is not in this repo (see "Installing it").
+- **Cancel a misheard wake word:** while the assistant is busy (wake beep, listening, thinking or replying), a tap
+  (or a double tap) or the mute button stops it at once with no sound and goes back to the clock; the screen stays
+  on. Saying "never mind" while it listens also works (built into HA). For more phrases, see "Home Assistant side".
+  Cancelling can't undo an action HA has already carried out.
 - **Mute** (the HA switch or the top-center button) keeps the clock visible and adds a "MIC OFF" note. The button's
   state shows in HA as **Mute button**.
 - **Custom wake words "Oh, Thing", "Computer On" and "Alexa":** models from
@@ -68,6 +72,10 @@ own times per weekday, and one automation:
 
 The automation sets all three whenever a schedule, a level or the room light changes, when HA starts and when the clock
 reconnects. A tap still wins until the next change.
+
+Silent cancel phrases: an automation with a **Sentence** trigger ("cancel", "cancel that", "you misheard", "shut up"
+and so on) whose only action is **Set conversation response** with an empty text. HA then does nothing and the clock
+says nothing, the same as the built-in "never mind".
 
 ## Installing it
 

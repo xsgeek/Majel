@@ -134,6 +134,20 @@ binary_sensor:
       - delayed_on_off: 100ms
     on_press:
       - logger.log: "Mute button: muted"
+      # CLOCK: muting also silently cancels anything the assistant is doing (a misheard wake word)
+      - if:
+          condition:
+            or:
+              - voice_assistant.is_running:
+              - media_player.is_announcing: speaker_media_player
+              - lambda: return id(wake_beep_playing);
+          then:
+            - script.execute: cancel_voice
+            - wait_until:
+                condition:
+                  not:
+                    script.is_running: cancel_voice
+                timeout: 4s
       - script.execute: stop_wake_word
       - script.execute: set_idle_or_mute_phase
       - script.execute: draw_display
@@ -303,6 +317,7 @@ micro_wake_word:
     # Starting the mic during the beep either kills the beep ("Parent bus is busy") or makes
     # the mic retry a second later, losing the first words. wake_beep_playing stops on_idle
     # from restarting wake word detection in the gap.
+    - lambda: id(voice_cancelled) = false;
     - if:
         condition:
           switch.is_on: wake_sound
@@ -321,8 +336,18 @@ micro_wake_word:
                   media_player.is_announcing: speaker_media_player
               timeout: 1500ms
           - lambda: id(wake_beep_playing) = false;
-    - voice_assistant.start:
-        wake_word: !lambda return wake_word;
+    # CLOCK: a tap or the mute button during the beep cancels before the assistant starts
+    - if:
+        condition:
+          lambda: return !id(voice_cancelled);
+        then:
+          - voice_assistant.start:
+              wake_word: !lambda return wake_word;
+        else:
+          - lambda: id(voice_cancelled) = false;
+          - script.execute: start_wake_word
+          - script.execute: set_idle_or_mute_phase
+          - script.execute: draw_display
 
 voice_assistant:
   id: va
@@ -690,7 +715,9 @@ script:
           lcd->printf(160, 175, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
 
   # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = Screen
-  # brightness. If a timer is ringing, the tap only silences it.
+  # brightness. If a timer is ringing, the tap only silences it. If the assistant is busy (wake beep,
+  # listening, thinking or replying), the tap silently cancels it instead, and further taps in the
+  # next second are ignored, so a double tap doesn't also switch the screen off.
   - id: screen_tap
     mode: single
     then:
@@ -700,8 +727,53 @@ script:
           then:
             - switch.turn_off: timer_ringing
           else:
-            - light.toggle: led
+            - if:
+                condition:
+                  or:
+                    - voice_assistant.is_running:
+                    - media_player.is_announcing: speaker_media_player
+                    - lambda: return id(wake_beep_playing);
+                then:
+                  - script.execute: cancel_voice
+                  - delay: 1s
+                else:
+                  - light.toggle: led
       - delay: 300ms  # ignore a bouncy double tap
+
+  # CLOCK: "you misheard": stop the wake beep, listening, thinking or the reply, with no sound, and go
+  # back to waiting for the wake word.
+  - id: cancel_voice
+    mode: single
+    then:
+      - logger.log: "Voice cancelled"
+      - lambda: |-
+          id(voice_cancelled) = true;
+          id(text_request).publish_state("");
+          id(text_response).publish_state("");
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+      - if:
+          condition:
+            media_player.is_announcing: speaker_media_player
+          then:
+            - media_player.stop:
+                announcement: true
+      - wait_until:
+          condition:
+            not:
+              voice_assistant.is_running:
+          timeout: 3s
+      - if:
+          condition:
+            lambda: return !id(wake_beep_playing);
+          then:
+            - lambda: id(voice_cancelled) = false;
+      - script.execute: start_wake_word
+      - script.execute: set_idle_or_mute_phase
+      - script.execute: draw_display
 
   # CLOCK: Home Assistant decides when; the clock only applies Screen brightness while the screen is on.
   - id: apply_brightness
@@ -865,6 +937,10 @@ number:
 
 globals:
   - id: wake_beep_playing  # CLOCK: see on_wake_word_detected
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: voice_cancelled  # CLOCK: set by cancel_voice so a wake beep in progress doesn't start the assistant
     type: bool
     restore_value: false
     initial_value: "false"
