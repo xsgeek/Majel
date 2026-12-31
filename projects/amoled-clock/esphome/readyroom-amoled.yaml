@@ -1,0 +1,1098 @@
+---
+# ReadyRoom Thing (AMOLED): bedside clock + Home Assistant voice assistant on a Waveshare ESP32-S3-Touch-AMOLED-2.16.
+#
+# Derived from ../../bedroom-clock/esphome/readyroom-thing.yaml, which is itself derived from the
+# official ESPHome voice assistant config (Apache-2.0):
+#   https://github.com/esphome/wake-word-voice-assistants/blob/main/esp32-s3-box-3/esp32-s3-box-3.yaml
+# "CLOCK:" marks changes from the original, "AMOLED:" what differs for this board. See ../README.md.
+# Pins: https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.16
+substitutions:
+  name: readyroom-amoled
+  friendly_name: ReadyRoom Thing
+  voice_assist_idle_phase_id: "1"
+  voice_assist_listening_phase_id: "2"
+  voice_assist_thinking_phase_id: "3"
+  voice_assist_replying_phase_id: "4"
+  voice_assist_not_ready_phase_id: "10"
+  voice_assist_error_phase_id: "11"
+  voice_assist_muted_phase_id: "12"
+  voice_assist_timer_finished_phase_id: "20"
+
+  # Add support for non-unicode characters by using better glyphset
+  font_glyphsets: "GF_Latin_Core"
+  # for Greek use "Noto Sans" for other languages use a compatible font family
+  font_family: Figtree
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.4.0
+  name_add_mac_suffix: true
+  on_boot:
+    priority: 600
+    then:
+      - script.execute: draw_display
+      - delay: 30s
+      - if:
+          condition:
+            lambda: return id(init_in_progress);
+          then:
+            - lambda: id(init_in_progress) = false;
+            - script.execute: draw_display
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+api:
+  on_client_connected:
+    - script.execute: draw_display
+  on_client_disconnected:
+    - script.execute: draw_display
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+wifi:
+  power_save_mode: none  # CLOCK: always on mains power; don't let the radio doze
+  ap:
+  on_connect:
+    - script.execute: draw_display
+  on_disconnect:
+    - script.execute: draw_display
+
+captive_portal:
+
+improv_serial:  # AMOLED: lets the web flasher set the Wi-Fi over USB
+
+button:
+  - platform: factory_reset
+    id: factory_reset_btn
+    internal: true
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO0
+      ignore_strapping_warning: true
+      mode: INPUT_PULLUP
+      inverted: true
+    id: left_top_button
+    internal: true
+    on_multi_click:
+      - timing:
+          - ON for at least 50ms
+          - OFF for at least 50ms
+        then:
+          - script.execute: screen_tap  # CLOCK: same as tapping the touchscreen
+      - timing:
+          - ON for at least 10s
+        then:
+          - button.press: factory_reset_btn
+  # AMOLED: the GPIO18 key toggles the software Mute (this board has no hardware mute switch)
+  - platform: gpio
+    pin:
+      number: GPIO18
+      mode: INPUT_PULLUP
+      inverted: true
+    id: mute_key
+    internal: true
+    filters:
+      - delayed_on_off: 30ms
+    on_press:
+      - switch.toggle: mute
+
+# AMOLED: there is no backlight; brightness is a command to the panel
+output:
+  - platform: template
+    type: float
+    id: backlight_output
+    write_action:
+      - lambda: id(lcd_panel).set_brightness((uint8_t) roundf(state * 255.0f));
+
+light:
+  - platform: monochromatic
+    id: led
+    name: Screen
+    icon: "mdi:television"
+    entity_category: config
+    output: backlight_output
+    restore_mode: ALWAYS_ON  # AMOLED: always lit, also after a power cut
+    default_transition_length: 250ms
+    gamma_correct: 1.0  # CLOCK: linear, so a few percent is still visible at night
+    on_turn_on:
+      - script.execute: apply_brightness  # CLOCK: always come on at Screen brightness
+
+i2c:
+  - id: i2c_adc_dac
+    scl: GPIO14
+    sda: GPIO15
+    frequency: 400kHz
+
+# CLOCK: any tap toggles the screen
+touchscreen:
+  - platform: cst9220
+    id: panel_touch
+    i2c_id: i2c_adc_dac
+    display: lcd_panel
+    interrupt_pin: GPIO11
+    reset_pin: GPIO40
+    on_release:
+      - logger.log: "Screen tapped"
+      - script.execute: screen_tap
+
+i2s_audio:
+  - id: i2s_audio_bus
+    i2s_lrclk_pin:
+      number: GPIO45
+      ignore_strapping_warning: true
+    i2s_bclk_pin: GPIO9
+    i2s_mclk_pin: GPIO42
+
+audio_adc:
+  - platform: es7210
+    i2c_id: i2c_adc_dac
+    id: es7210_adc
+    bits_per_sample: 16bit
+    sample_rate: 16000
+
+audio_dac:
+  - platform: es8311
+    i2c_id: i2c_adc_dac
+    id: es8311_dac
+    bits_per_sample: 16bit
+    sample_rate: 48000
+
+microphone:
+  - platform: i2s_audio
+    id: board_mic
+    sample_rate: 16000
+    i2s_din_pin: GPIO10
+    bits_per_sample: 16bit
+    adc_type: external
+
+speaker:
+  - platform: i2s_audio
+    id: board_speaker
+    i2s_dout_pin: GPIO8
+    dac_type: external
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    channel: left
+    audio_dac: es8311_dac
+    buffer_duration: 100ms
+    timeout: 10ms  # CLOCK: free the shared I2S bus right after a sound, so the mic can start
+
+media_player:
+  - platform: speaker
+    name: None
+    id: speaker_media_player
+    volume_min: 0.5
+    volume_max: 0.8
+    announcement_pipeline:
+      speaker: board_speaker
+      format: FLAC
+      sample_rate: 48000
+      num_channels: 1
+    files:
+      - id: timer_finished_sound
+        file: https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/timer_finished.flac
+      # CLOCK: beep played the moment a wake word is heard. Not in the repo: put your own file at
+      # sounds/wake.mp3 next to this YAML (the folder is git-ignored).
+      - id: wake_word_triggered_sound
+        file: sounds/wake.mp3
+    on_announcement:
+      # Stop the wake word (mWW or VA) if the mic is capturing
+      - if:
+          condition:
+            - microphone.is_capturing:
+          then:
+            - script.execute: stop_wake_word
+            # Ensure VA stops before moving on
+            - if:
+                condition:
+                  - lambda: return id(wake_word_engine_location).current_option() == "In Home Assistant";
+                then:
+                  - wait_until:
+                      - not:
+                          voice_assistant.is_running:
+      # Since VA isn't running, this is user-intiated media playback. Draw the mute display
+      - if:
+          condition:
+            not:
+              voice_assistant.is_running:
+          then:
+            - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
+            - script.execute: draw_display
+    on_idle:
+      # Since VA isn't running, this is the end of user-intiated media playback. Restart the wake word.
+      # CLOCK: unless it's the wake beep ending; the assistant starts right after it.
+      - if:
+          condition:
+            and:
+              - not:
+                  voice_assistant.is_running:
+              - lambda: return !id(wake_beep_playing);
+          then:
+            - script.execute: start_wake_word
+            - script.execute: set_idle_or_mute_phase
+            - script.execute: draw_display
+
+micro_wake_word:
+  id: mww
+  models:
+    - okay_nabu
+    - hey_mycroft
+    - hey_jarvis
+    # CLOCK: custom wake words, trained locally (see shared/wake-words).
+    - model: ../../../shared/wake-words/oh_thing/oh_thing.json
+    - model: ../../../shared/wake-words/computer_on/computer_on.json
+    - model: ../../../shared/wake-words/alexa/alexa.json
+  on_wake_word_detected:
+    # CLOCK: the mic and speaker share one I2S bus and can't run at once. Play the wake beep,
+    # wait for it to end, then start the assistant, so its mic opens on a free bus (the
+    # speaker's timeout is cut to 10ms for this). Listening starts ~0.35s after the wake word.
+    # Starting the mic during the beep either kills the beep ("Parent bus is busy") or makes
+    # the mic retry a second later, losing the first words. wake_beep_playing stops on_idle
+    # from restarting wake word detection in the gap.
+    - lambda: id(voice_cancelled) = false;
+    - if:
+        condition:
+          switch.is_on: wake_sound
+        then:
+          - media_player.speaker.play_on_device_media_file:
+              media_file: wake_word_triggered_sound
+              announcement: true
+          - lambda: id(wake_beep_playing) = true;
+          - wait_until:
+              condition:
+                media_player.is_announcing: speaker_media_player
+              timeout: 300ms
+          - wait_until:
+              condition:
+                not:
+                  media_player.is_announcing: speaker_media_player
+              timeout: 1500ms
+          - lambda: id(wake_beep_playing) = false;
+    # CLOCK: a tap during the beep cancels before the assistant starts
+    - if:
+        condition:
+          lambda: return !id(voice_cancelled);
+        then:
+          - voice_assistant.start:
+              wake_word: !lambda return wake_word;
+        else:
+          - lambda: id(voice_cancelled) = false;
+          - script.execute: start_wake_word
+          - script.execute: set_idle_or_mute_phase
+          - script.execute: draw_display
+
+voice_assistant:
+  id: va
+  microphone: board_mic
+  media_player: speaker_media_player
+  micro_wake_word: mww
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  volume_multiplier: 2.0
+  on_listening:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_listening_phase_id};
+    - text_sensor.template.publish:
+        id: text_request
+        state: "..."
+    - text_sensor.template.publish:
+        id: text_response
+        state: "..."
+    - script.execute: draw_display
+  on_stt_vad_end:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_thinking_phase_id};
+    - script.execute: draw_display
+  on_stt_end:
+    - text_sensor.template.publish:
+        id: text_request
+        state: !lambda return x;
+    - script.execute: draw_display
+  on_tts_start:
+    - text_sensor.template.publish:
+        id: text_response
+        state: !lambda return x;
+    - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
+    - script.execute: draw_display
+  on_end:
+    # Wait a short amount of time to see if an announcement starts
+    - wait_until:
+        condition:
+          - media_player.is_announcing:
+        timeout: 0.5s
+    # Announcement is finished and the I2S bus is free
+    - wait_until:
+        - and:
+            - not:
+                media_player.is_announcing:
+            - not:
+                speaker.is_playing:
+    # Restart only mWW if enabled; streaming wake words automatically restart
+    - if:
+        condition:
+          - lambda: return id(wake_word_engine_location).current_option() == "On device";
+        then:
+          - lambda: id(va).set_use_wake_word(false);
+          - micro_wake_word.start:
+    - script.execute: set_idle_or_mute_phase
+    - script.execute: draw_display
+    # Clear text sensors
+    - text_sensor.template.publish:
+        id: text_request
+        state: ""
+    - text_sensor.template.publish:
+        id: text_response
+        state: ""
+  on_error:
+    - if:
+        condition:
+          lambda: return !id(init_in_progress);
+        then:
+          - lambda: id(voice_assistant_phase) = ${voice_assist_error_phase_id};
+          - script.execute: draw_display
+          - delay: 1s
+          - if:
+              condition:
+                switch.is_off: mute
+              then:
+                - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+              else:
+                - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
+          - script.execute: draw_display
+  on_client_connected:
+    - lambda: id(init_in_progress) = false;
+    - script.execute: start_wake_word
+    - script.execute: set_idle_or_mute_phase
+    - script.execute: draw_display
+  on_client_disconnected:
+    - script.execute: stop_wake_word
+    - lambda: id(voice_assistant_phase) = ${voice_assist_not_ready_phase_id};
+    - script.execute: draw_display
+  on_timer_started:
+    - script.execute: draw_display
+  on_timer_cancelled:
+    - script.execute: draw_display
+  on_timer_updated:
+    - script.execute: draw_display
+  on_timer_tick:
+    - script.execute: draw_display
+  on_timer_finished:
+    - switch.turn_on: timer_ringing
+    - wait_until:
+        media_player.is_announcing:
+    - lambda: id(voice_assistant_phase) = ${voice_assist_timer_finished_phase_id};
+    - script.execute: draw_display
+
+script:
+  - id: draw_display
+    then:
+      - if:
+          condition:
+            lambda: return !id(init_in_progress);
+          then:
+            - if:
+                condition:
+                  wifi.connected:
+                then:
+                  - if:
+                      condition:
+                        api.connected:
+                      then:
+                        - lambda: |
+                            switch(id(voice_assistant_phase)) {
+                              case ${voice_assist_listening_phase_id}:
+                                id(lcd_panel).show_page(listening_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_thinking_phase_id}:
+                                id(lcd_panel).show_page(thinking_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_replying_phase_id}:
+                                id(lcd_panel).show_page(replying_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_error_phase_id}:
+                                id(lcd_panel).show_page(error_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_muted_phase_id}:
+                                id(lcd_panel).show_page(muted_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_not_ready_phase_id}:
+                                id(lcd_panel).show_page(no_ha_page);
+                                id(lcd_panel).update();
+                                break;
+                              case ${voice_assist_timer_finished_phase_id}:
+                                id(lcd_panel).show_page(timer_finished_page);
+                                id(lcd_panel).update();
+                                break;
+                              default:
+                                id(lcd_panel).show_page(idle_page);
+                                id(lcd_panel).update();
+                            }
+                      else:
+                        # CLOCK: keep showing the clock (with a status note) if it has the time
+                        - if:
+                            condition:
+                              lambda: return id(ha_time).now().is_valid();
+                            then:
+                              - display.page.show: idle_page
+                            else:
+                              - display.page.show: no_ha_page
+                        - component.update: lcd_panel
+                else:
+                  - if:
+                      condition:
+                        lambda: return id(ha_time).now().is_valid();
+                      then:
+                        - display.page.show: idle_page
+                      else:
+                        - display.page.show: no_wifi_page
+                  - component.update: lcd_panel
+          else:
+            - display.page.show: initializing_page
+            - component.update: lcd_panel
+
+  - id: fetch_first_active_timer
+    then:
+      - lambda: |
+          const auto &timers = id(va).get_timers();
+          auto output_timer = *timers.begin();
+          for (const auto &timer : timers) {
+            if (timer.is_active && timer.seconds_left <= output_timer.seconds_left) {
+              output_timer = timer;
+            }
+          }
+          id(global_first_active_timer) = output_timer;
+  - id: check_if_timers_active
+    then:
+      - lambda: |
+          const auto &timers = id(va).get_timers();
+          bool output = false;
+          for (const auto &timer : timers) {
+            if (timer.is_active) {
+              output = true;
+            }
+          }
+          id(global_is_timer_active) = output;
+  - id: fetch_first_timer
+    then:
+      - lambda: |
+          const auto &timers = id(va).get_timers();
+          auto output_timer = *timers.begin();
+          for (const auto &timer : timers) {
+            if (timer.seconds_left <= output_timer.seconds_left) {
+              output_timer = timer;
+            }
+          }
+          id(global_first_timer) = output_timer;
+  - id: check_if_timers
+    then:
+      - lambda: |
+          const auto &timers = id(va).get_timers();
+          bool output = false;
+          for (const auto &timer : timers) {
+            if (timer.is_active) {
+              output = true;
+            }
+          }
+          id(global_is_timer) = output;
+
+  - id: draw_timer_timeline
+    then:
+      - lambda: |
+          id(check_if_timers_active).execute();
+          id(check_if_timers).execute();
+          if (id(global_is_timer_active)){
+            id(fetch_first_active_timer).execute();
+            int active_pixels = round( 480 * id(global_first_active_timer).seconds_left / max(id(global_first_active_timer).total_seconds , static_cast<uint32_t>(1)) );
+            if (active_pixels > 0){
+              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , Color(60, 60, 60) );
+              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(active_timer_color) );
+            }
+          } else if (id(global_is_timer)){
+            id(fetch_first_timer).execute();
+            int active_pixels = round( 480 * id(global_first_timer).seconds_left / max(id(global_first_timer).total_seconds , static_cast<uint32_t>(1)));
+            if (active_pixels > 0){
+              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , Color(60, 60, 60) );
+              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(paused_timer_color) );
+            }
+          }
+  - id: draw_active_timer_widget
+    then:
+      - lambda: |
+          id(check_if_timers_active).execute();
+          if (id(global_is_timer_active)){
+            id(fetch_first_active_timer).execute();
+            int hours_left = floor(id(global_first_active_timer).seconds_left / 3600);
+            int minutes_left = floor((id(global_first_active_timer).seconds_left - hours_left * 3600) / 60);
+            int seconds_left = id(global_first_active_timer).seconds_left - hours_left * 3600 - minutes_left * 60 ;
+            auto display_hours = (hours_left < 10 ? "0" : "") + std::to_string(hours_left);
+            auto display_minute = (minutes_left < 10 ? "0" : "") + std::to_string(minutes_left);
+            auto display_seconds = (seconds_left  < 10 ? "0" : "") + std::to_string(seconds_left) ;
+
+            std::string display_string = "";
+            if (hours_left > 0) {
+              display_string = display_hours + ":" + display_minute;
+            } else {
+              display_string = display_minute + ":" + display_seconds;
+            }
+            bool analog = id(clock_face).current_option() == "Analog";
+            int timer_y = analog ? 150 : 95;
+            if (analog) id(lcd_panel).filled_rectangle(150, timer_y - 32, 180, 64, Color::BLACK);
+            id(lcd_panel).printf(240, timer_y, id(font_timer), id(screen_color).current_option() == "Red" ? Color(220, 0, 0) : Color(235, 235, 235), TextAlign::CENTER, "%s", display_string.c_str());
+          }
+  # Starts either mWW or the streaming wake word, depending on the configured location
+  - id: start_wake_word
+    then:
+      - if:
+          condition:
+            and:
+              - not:
+                  - voice_assistant.is_running:
+              - lambda: return id(wake_word_engine_location).current_option() == "On device";
+          then:
+            - lambda: id(va).set_use_wake_word(false);
+            - micro_wake_word.start:
+      - if:
+          condition:
+            and:
+              - not:
+                  - voice_assistant.is_running:
+              - lambda: return id(wake_word_engine_location).current_option() == "In Home Assistant";
+          then:
+            - lambda: id(va).set_use_wake_word(true);
+            - voice_assistant.start_continuous:
+  # Stops either mWW or the streaming wake word, depending on the configured location
+  - id: stop_wake_word
+    then:
+      - if:
+          condition:
+            lambda: return id(wake_word_engine_location).current_option() == "In Home Assistant";
+          then:
+            - lambda: id(va).set_use_wake_word(false);
+            - voice_assistant.stop:
+      - if:
+          condition:
+            lambda: return id(wake_word_engine_location).current_option() == "On device";
+          then:
+            - micro_wake_word.stop:
+  # Set the voice assistant phase to idle or muted, depending on if the software mute switch is activated
+  - id: set_idle_or_mute_phase
+    then:
+      - if:
+          condition:
+            and:
+              - switch.is_off: mute
+          then:
+            - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+          else:
+            - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
+
+  # ---- CLOCK: clock drawing and the red look ----
+  - id: draw_clock
+    then:
+      - lambda: |-
+          auto *lcd = id(lcd_panel);
+          bool night = (id(screen_color).current_option() == "Red");  // red on black, or white
+          Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
+          Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
+          Color warn = night ? Color(170, 0, 0) : Color(230, 120, 0);
+          lcd->fill(Color::BLACK);
+          auto t = id(ha_time).now();
+          // AMOLED: move the face a few pixels every minute so the digits don't burn in
+          static const int8_t SHIFT[8][2] = {{0, 0}, {6, 4}, {-6, 8}, {8, -4}, {-8, -8}, {4, 10}, {-4, -10}, {0, 6}};
+          int s = t.is_valid() ? t.minute % 8 : 0;
+          int cx = 240 + SHIFT[s][0], cy = 225 + SHIFT[s][1];
+          if (t.is_valid() && id(clock_face).current_option() == "Analog") {
+            // AMOLED: analog face. No second hand, as the screen is only redrawn once a minute.
+            cy = 240 + SHIFT[s][1];
+            // A bar from r0 to r1 along an angle (degrees clockwise from 12)
+            auto bar = [&](float deg, float r0, float r1, float width, Color color) {
+              float a = deg * 3.14159265f / 180.0f;
+              float ux = sinf(a), uy = -cosf(a), w = width / 2.0f;
+              int x1 = lroundf(cx + ux * r0 - uy * w), y1 = lroundf(cy + uy * r0 + ux * w);
+              int x2 = lroundf(cx + ux * r0 + uy * w), y2 = lroundf(cy + uy * r0 - ux * w);
+              int x3 = lroundf(cx + ux * r1 - uy * w), y3 = lroundf(cy + uy * r1 + ux * w);
+              int x4 = lroundf(cx + ux * r1 + uy * w), y4 = lroundf(cy + uy * r1 - ux * w);
+              lcd->filled_triangle(x1, y1, x2, y2, x3, y3, color);
+              lcd->filled_triangle(x2, y2, x3, y3, x4, y4, color);
+            };
+            for (int i = 0; i < 12; i++) {
+              bool quarter = i % 3 == 0;
+              bar(i * 30.0f, quarter ? 158 : 172, 190, quarter ? 9 : 5, quarter ? fg : dim);
+            }
+            std::string d = t.strftime("%a ") + std::to_string(t.day_of_month);
+            lcd->printf(cx, cy + 95, id(font_date), dim, TextAlign::CENTER, "%s", d.c_str());
+            bar((t.hour % 12) * 30.0f + t.minute * 0.5f, -22, 100, 13, fg);
+            bar(t.minute * 6.0f, -22, 160, 8, fg);
+            lcd->filled_circle(cx, cy, 11, fg);
+          } else if (t.is_valid()) {
+            int h = t.hour % 12;
+            if (h == 0) h = 12;
+            // Time centered; AM/PM sits below it, right-aligned to the time's right edge
+            char hm[8];
+            snprintf(hm, sizeof(hm), "%d:%02d", h, t.minute);
+            lcd->print(cx, cy, id(font_clock), fg, TextAlign::CENTER, hm);
+            int bx, by, bw, bh;
+            lcd->get_text_bounds(cx, cy, hm, id(font_clock), TextAlign::CENTER, &bx, &by, &bw, &bh);
+            lcd->printf(bx + bw - 4, cy + 68, id(font_ampm), dim, TextAlign::TOP_RIGHT, "%s", t.hour >= 12 ? "PM" : "AM");
+            std::string d = t.strftime("%A, %B ") + std::to_string(t.day_of_month);
+            lcd->printf(cx, cy + 140, id(font_date), dim, TextAlign::CENTER, "%s", d.c_str());
+          } else {
+            lcd->printf(cx, cy, id(font_date), dim, TextAlign::CENTER, "Waiting for the time...");
+          }
+          if (id(mute).state) {
+            lcd->printf(40, 28, id(font_small), warn, TextAlign::TOP_LEFT, "MIC OFF");
+          }
+          if (!wifi::global_wifi_component->is_connected()) {
+            lcd->printf(440, 28, id(font_small), warn, TextAlign::TOP_RIGHT, "no Wi-Fi");
+          } else if (!api::global_api_server->is_connected()) {
+            lcd->printf(440, 28, id(font_small), warn, TextAlign::TOP_RIGHT, "no HA");
+          }
+
+  # AMOLED: plain dark page for the voice states, in the clock's color (no bright illustrations)
+  - id: draw_voice
+    then:
+      - lambda: |-
+          auto *lcd = id(lcd_panel);
+          bool night = (id(screen_color).current_option() == "Red");
+          Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
+          Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
+          lcd->fill(Color::BLACK);
+          const char *label = "";
+          switch (id(voice_assistant_phase)) {
+            case ${voice_assist_listening_phase_id}: label = "Listening"; break;
+            case ${voice_assist_thinking_phase_id}: label = "Thinking"; break;
+            case ${voice_assist_replying_phase_id}: label = "Replying"; break;
+            case ${voice_assist_error_phase_id}: label = "Error"; break;
+            case ${voice_assist_timer_finished_phase_id}: label = "Timer finished"; break;
+          }
+          lcd->printf(240, 190, id(font_date), fg, TextAlign::CENTER, "%s", label);
+          lcd->printf(240, 260, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
+          lcd->printf(240, 305, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
+
+  # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = Screen
+  # brightness. If a timer is ringing, the tap only silences it. If the assistant is busy (wake beep,
+  # listening, thinking or replying), the tap silently cancels it instead, and further taps in the
+  # next second are ignored, so a double tap doesn't also switch the screen off.
+  - id: screen_tap
+    mode: single
+    then:
+      - if:
+          condition:
+            switch.is_on: timer_ringing
+          then:
+            - switch.turn_off: timer_ringing
+          else:
+            - if:
+                condition:
+                  or:
+                    - voice_assistant.is_running:
+                    - media_player.is_announcing: speaker_media_player
+                    - lambda: return id(wake_beep_playing);
+                then:
+                  - script.execute: cancel_voice
+                  - delay: 1s
+                else:
+                  - light.toggle: led
+      - delay: 300ms  # ignore a bouncy double tap
+
+  # CLOCK: "you misheard": stop the wake beep, listening, thinking or the reply, with no sound, and go
+  # back to waiting for the wake word.
+  - id: cancel_voice
+    mode: single
+    then:
+      - logger.log: "Voice cancelled"
+      - lambda: |-
+          id(voice_cancelled) = true;
+          id(text_request).publish_state("");
+          id(text_response).publish_state("");
+      - if:
+          condition:
+            voice_assistant.is_running:
+          then:
+            - voice_assistant.stop:
+      - if:
+          condition:
+            media_player.is_announcing: speaker_media_player
+          then:
+            - media_player.stop:
+                announcement: true
+      - wait_until:
+          condition:
+            not:
+              voice_assistant.is_running:
+          timeout: 3s
+      - if:
+          condition:
+            lambda: return !id(wake_beep_playing);
+          then:
+            - lambda: id(voice_cancelled) = false;
+      - script.execute: start_wake_word
+      - script.execute: set_idle_or_mute_phase
+      - script.execute: draw_display
+
+  # CLOCK: Home Assistant decides when; the clock only applies Screen brightness while the screen is on.
+  - id: apply_brightness
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(led).remote_values.is_on()) return;  // leave a screen that is off alone
+          float want = id(screen_brightness).state / 100.0f;
+          if (std::fabs(id(led).remote_values.get_brightness() - want) < 0.005f) return;
+          auto call = id(led).make_call();
+          call.set_brightness(want);
+          call.set_transition_length(1500);
+          call.perform();
+
+switch:
+  - platform: gpio
+    name: Speaker Enable
+    pin:
+      number: GPIO46
+      ignore_strapping_warning: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    disabled_by_default: true
+  - platform: template
+    name: Mute
+    id: mute
+    icon: "mdi:microphone-off"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    on_turn_off:
+      - microphone.unmute:
+      - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
+      - script.execute: draw_display
+    on_turn_on:
+      - microphone.mute:
+      - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
+      - script.execute: draw_display
+  - platform: template  # CLOCK: turn the wake beep on/off from Home Assistant
+    name: Wake sound
+    id: wake_sound
+    icon: "mdi:bullhorn"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: template
+    id: timer_ringing
+    optimistic: true
+    internal: true
+    restore_mode: ALWAYS_OFF
+    on_turn_off:
+      # Turn off the repeat mode and disable the pause between playlist items
+      - lambda: |-
+              id(speaker_media_player)
+                ->make_call()
+                .set_command(media_player::MediaPlayerCommand::MEDIA_PLAYER_COMMAND_REPEAT_OFF)
+                .set_announcement(true)
+                .perform();
+              id(speaker_media_player)->set_playlist_delay_ms(speaker::AudioPipelineType::ANNOUNCEMENT, 0);
+      # Stop playing the alarm
+      - media_player.stop:
+          announcement: true
+    on_turn_on:
+      # Turn on the repeat mode and pause for 1000 ms between playlist items/repeats
+      - lambda: |-
+            id(speaker_media_player)
+              ->make_call()
+              .set_command(media_player::MediaPlayerCommand::MEDIA_PLAYER_COMMAND_REPEAT_ONE)
+              .set_announcement(true)
+              .perform();
+            id(speaker_media_player)->set_playlist_delay_ms(speaker::AudioPipelineType::ANNOUNCEMENT, 1000);
+      - media_player.speaker.play_on_device_media_file:
+          media_file: timer_finished_sound
+          announcement: true
+      - delay: 15min
+      - switch.turn_off: timer_ringing
+
+select:
+  - platform: template  # CLOCK: set by Home Assistant (schedules live there)
+    entity_category: config
+    name: Screen color
+    id: screen_color
+    icon: "mdi:palette"
+    optimistic: true
+    restore_value: true
+    options:
+      - White
+      - Red
+    initial_option: Red
+    on_value:
+      - script.execute: draw_display
+  - platform: template  # AMOLED: which clock to draw
+    entity_category: config
+    name: Clock face
+    id: clock_face
+    icon: "mdi:clock-outline"
+    optimistic: true
+    restore_value: true
+    options:
+      - Analog
+      - Digital
+    initial_option: Analog
+    on_value:
+      - script.execute: draw_display
+  - platform: template
+    entity_category: config
+    name: Wake word engine location
+    id: wake_word_engine_location
+    icon: "mdi:account-voice"
+    optimistic: true
+    restore_value: true
+    options:
+      - In Home Assistant
+      - On device
+    initial_option: On device
+    on_value:
+      - if:
+          condition:
+            lambda: return !id(init_in_progress);
+          then:
+            - wait_until:
+                lambda: return id(voice_assistant_phase) == ${voice_assist_muted_phase_id} || id(voice_assistant_phase) == ${voice_assist_idle_phase_id};
+            - if:
+                condition:
+                  lambda: return x == "In Home Assistant";
+                then:
+                  - micro_wake_word.stop
+                  - delay: 500ms
+                  - if:
+                      condition:
+                        switch.is_off: mute
+                      then:
+                        - lambda: id(va).set_use_wake_word(true);
+                        - voice_assistant.start_continuous:
+            - if:
+                condition:
+                  lambda: return x == "On device";
+                then:
+                  - lambda: id(va).set_use_wake_word(false);
+                  - voice_assistant.stop
+                  - delay: 500ms
+                  - if:
+                      condition:
+                        switch.is_off: mute
+                      then:
+                        - micro_wake_word.start
+
+# ---- CLOCK: time and screen brightness (when to change them is up to Home Assistant) ----
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      - script.execute: draw_display
+    on_time:
+      - seconds: 0
+        then:
+          - script.execute: draw_display
+
+number:
+  - platform: template
+    name: Screen brightness
+    id: screen_brightness
+    icon: "mdi:brightness-6"
+    entity_category: config
+    unit_of_measurement: "%"
+    min_value: 1
+    max_value: 100
+    step: 1
+    initial_value: 25  # AMOLED: 5% is too dim to see on this panel
+    optimistic: true
+    restore_value: true
+    on_value:
+      - script.execute: apply_brightness
+
+globals:
+  - id: wake_beep_playing  # CLOCK: see on_wake_word_detected
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: voice_cancelled  # CLOCK: set by cancel_voice so a wake beep in progress doesn't start the assistant
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: init_in_progress
+    type: bool
+    restore_value: false
+    initial_value: "true"
+  - id: voice_assistant_phase
+    type: int
+    restore_value: false
+    initial_value: ${voice_assist_not_ready_phase_id}
+  - id: global_first_active_timer
+    type: voice_assistant::Timer
+    restore_value: false
+  - id: global_is_timer_active
+    type: bool
+    restore_value: false
+  - id: global_first_timer
+    type: voice_assistant::Timer
+    restore_value: false
+  - id: global_is_timer
+    type: bool
+    restore_value: false
+
+font:
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 300
+      italic: true
+    id: font_request
+    size: 24
+    glyphsets:
+      - ${font_glyphsets}
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 300
+    id: font_response
+    size: 24
+    glyphsets:
+      - ${font_glyphsets}
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 300
+    id: font_timer
+    size: 56
+    glyphsets:
+      - ${font_glyphsets}
+  # CLOCK fonts
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 400
+    id: font_clock
+    size: 156
+    glyphs: "0123456789:"
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 400
+    id: font_ampm
+    size: 34
+    glyphs: "AMP"
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 400
+    id: font_date
+    size: 36
+    glyphsets:
+      - ${font_glyphsets}
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 400
+    id: font_small
+    size: 22
+    glyphsets:
+      - ${font_glyphsets}
+
+text_sensor:
+  - id: text_request
+    platform: template
+    on_value:
+      lambda: |-
+        if(id(text_request).state.length()>32) {
+          std::string name = id(text_request).state.c_str();
+          std::string truncated = esphome::str_truncate(name.c_str(),31);
+          id(text_request).state = (truncated+"...").c_str();
+        }
+
+  - id: text_response
+    platform: template
+    on_value:
+      lambda: |-
+        if(id(text_response).state.length()>32) {
+          std::string name = id(text_response).state.c_str();
+          std::string truncated = esphome::str_truncate(name.c_str(),31);
+          id(text_response).state = (truncated+"...").c_str();
+        }
+
+color:
+  - id: active_timer_color
+    hex: "26ed3a"
+  - id: paused_timer_color
+    hex: "3b89e3"
+
+spi:
+  - id: spi_bus
+    type: quad
+    clk_pin: GPIO38
+    data_pins: [GPIO4, GPIO5, GPIO6, GPIO7]
+
+display:
+  - platform: mipi_spi
+    id: lcd_panel
+    model: WAVESHARE-ESP32-S3-TOUCH-AMOLED-2.16  # CS, reset, size and speed come from the profile
+    update_interval: never
+    pages:
+      - id: idle_page
+        lambda: |-
+          id(draw_clock).execute();
+          id(draw_timer_timeline).execute();
+          id(draw_active_timer_widget).execute();
+      - id: muted_page
+        lambda: |-
+          id(draw_clock).execute();
+          id(draw_timer_timeline).execute();
+          id(draw_active_timer_widget).execute();
+      - id: listening_page
+        lambda: |-
+          id(draw_voice).execute();
+          id(draw_timer_timeline).execute();
+      - id: thinking_page
+        lambda: |-
+          id(draw_voice).execute();
+          id(draw_timer_timeline).execute();
+      - id: replying_page
+        lambda: |-
+          id(draw_voice).execute();
+          id(draw_timer_timeline).execute();
+      - id: timer_finished_page
+        lambda: |-
+          id(draw_voice).execute();
+          id(draw_timer_timeline).execute();
+      - id: error_page
+        lambda: |-
+          id(draw_voice).execute();
+          id(draw_timer_timeline).execute();
+      - id: no_ha_page
+        lambda: |-
+          it.fill(Color::BLACK);
+          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "Waiting for Home Assistant");
+      - id: no_wifi_page
+        lambda: |-
+          it.fill(Color::BLACK);
+          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "No Wi-Fi");
+      - id: initializing_page
+        lambda: |-
+          it.fill(Color::BLACK);
+          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "Starting...");
