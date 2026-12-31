@@ -18,13 +18,19 @@ Voice, speaker and touch are not yet tested.
 
 ## Differences from the bedroom clock
 
-- Screen brightness is a command to the panel (no backlight). Same **Screen**, **Screen brightness** and **Screen color**
-  controls in Home Assistant.
+- No colors are fixed in the firmware. **Day look** and **Night look** in Home Assistant are color pickers with a brightness
+  slider each (they show up as lights), and **Screen mode** (Day / Night) picks which one the clock uses. The dimmer parts
+  of the face are shades of the chosen color. These replace the bedroom clock's Screen color and Screen brightness.
+- Brightness is a command to the panel (no backlight). **Screen** still switches the display on and off.
 - **Clock face** in Home Assistant switches between Analog (default) and Digital.
 - The clock face moves a few pixels every minute to limit AMOLED burn-in.
 - Voice states use a plain dark page in either color; the bright illustrations are gone.
-- No hardware mute switch: the GPIO18 key toggles the software **Mute**. The BOOT button acts like a screen tap (hold
-  10 s for a factory reset).
+- The two free keys are event entities in Home Assistant, **Side button** (GPIO18) and **Boot button**, each with short,
+  double and long presses to use in automations. On the clock itself, a long press of the side key toggles **Mute** (there
+  is no hardware mute switch), and holding BOOT for 30 s does a factory reset. PWR belongs to the power chip.
+  With the speaker on top and the keys on the left of the screen, top to bottom: GPIO18, BOOT, PWR.
+- **Button guide:** the ESPHome action `show_button_guide` puts a reminder of what each key does on the screen for 30 s, or
+  until a tap. Home Assistant supplies the words, so they can match its automations.
 - Wi-Fi can be set over USB from the web flasher (`improv_serial`), or through the fallback hotspot.
 
 It is a copy of the bedroom config rather than a package on top of it, so fixes there must be carried over by hand.

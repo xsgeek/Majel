@@ -31,6 +31,7 @@ esphome:
   on_boot:
     priority: 600
     then:
+      - script.execute: apply_look
       - script.execute: draw_display
       - delay: 30s
       - if:
@@ -56,6 +57,31 @@ psram:
   speed: 80MHz
 
 api:
+  # AMOLED: Home Assistant shows the button guide with this action and supplies the words, because it
+  # decides what the keys do. An empty text leaves that line out.
+  actions:
+    - action: show_button_guide
+      variables:
+        top_tap: string
+        top_double: string
+        top_hold: string
+        middle_tap: string
+        middle_double: string
+        middle_hold: string
+        bottom: string
+      then:
+        - lambda: |-
+            id(guide_top_tap) = top_tap;
+            id(guide_top_double) = top_double;
+            id(guide_top_hold) = top_hold;
+            id(guide_middle_tap) = middle_tap;
+            id(guide_middle_double) = middle_double;
+            id(guide_middle_hold) = middle_hold;
+            id(guide_bottom) = bottom;
+        - script.execute: show_guide
+    - action: hide_button_guide
+      then:
+        - script.execute: hide_guide
   on_client_connected:
     - script.execute: draw_display
   on_client_disconnected:
@@ -85,6 +111,8 @@ button:
     id: factory_reset_btn
     internal: true
 
+# AMOLED: the two free keys are sent to Home Assistant as events, so what they do is set there.
+# (The third key, PWR, belongs to the power chip.)
 binary_sensor:
   - platform: gpio
     pin:
@@ -92,30 +120,93 @@ binary_sensor:
       ignore_strapping_warning: true
       mode: INPUT_PULLUP
       inverted: true
-    id: left_top_button
+    id: boot_key
     internal: true
+    filters:
+      - delayed_on_off: 30ms
     on_multi_click:
       - timing:
-          - ON for at least 50ms
+          - ON for at most 800ms
+          - OFF for at least 400ms
+        then:
+          - logger.log: "BOOT button: short press"
+          - event.trigger:
+              id: boot_event
+              event_type: short_press
+      - timing:
+          - ON for at most 800ms
+          - OFF for at most 400ms
+          - ON for at most 800ms
           - OFF for at least 50ms
         then:
-          - script.execute: screen_tap  # CLOCK: same as tapping the touchscreen
+          - logger.log: "BOOT button: double press"
+          - event.trigger:
+              id: boot_event
+              event_type: double_press
       - timing:
-          - ON for at least 10s
+          - ON for 1s to 29s
+          - OFF for at least 50ms
+        then:
+          - logger.log: "BOOT button: long press"
+          - event.trigger:
+              id: boot_event
+              event_type: long_press
+      - timing:
+          - ON for at least 30s
         then:
           - button.press: factory_reset_btn
-  # AMOLED: the GPIO18 key toggles the software Mute (this board has no hardware mute switch)
+  # A long press also toggles the software Mute on the clock itself, so it works without Home Assistant
+  # (this board has no hardware mute switch).
   - platform: gpio
     pin:
       number: GPIO18
       mode: INPUT_PULLUP
       inverted: true
-    id: mute_key
+    id: side_key
     internal: true
     filters:
       - delayed_on_off: 30ms
-    on_press:
-      - switch.toggle: mute
+    on_multi_click:
+      - timing:
+          - ON for at most 800ms
+          - OFF for at least 400ms
+        then:
+          - logger.log: "Side button: short press"
+          - event.trigger:
+              id: side_event
+              event_type: short_press
+      - timing:
+          - ON for at most 800ms
+          - OFF for at most 400ms
+          - ON for at most 800ms
+          - OFF for at least 50ms
+        then:
+          - logger.log: "Side button: double press"
+          - event.trigger:
+              id: side_event
+              event_type: double_press
+      - timing:
+          - ON for at least 1s
+        then:
+          - logger.log: "Side button: long press"
+          - switch.toggle: mute
+          - event.trigger:
+              id: side_event
+              event_type: long_press
+
+event:
+  - platform: template
+    name: Side button
+    id: side_event
+    device_class: button
+    icon: "mdi:gesture-tap-button"
+    event_types: [short_press, double_press, long_press]
+  - platform: template
+    name: Boot button
+    id: boot_event
+    device_class: button
+    icon: "mdi:gesture-tap-button"
+    event_types: [short_press, double_press, long_press]
 
 # AMOLED: there is no backlight; brightness is a command to the panel
 output:
@@ -124,6 +215,11 @@ output:
     id: backlight_output
     write_action:
       - lambda: id(lcd_panel).set_brightness((uint8_t) roundf(state * 255.0f));
+  - platform: template  # AMOLED: the look pickers drive no hardware
+    type: float
+    id: look_unused
+    write_action:
+      - lambda: ""
 
 light:
   - platform: monochromatic
@@ -136,7 +232,57 @@ light:
     default_transition_length: 250ms
     gamma_correct: 1.0  # CLOCK: linear, so a few percent is still visible at night
     on_turn_on:
-      - script.execute: apply_brightness  # CLOCK: always come on at Screen brightness
+      - script.execute: apply_brightness  # CLOCK: always come on at the current mode's brightness
+  # AMOLED: the Day and Night looks. These are not lamps: each is a color picker and a brightness slider
+  # for Home Assistant, and apply_look uses the one that Screen mode selects.
+  - platform: rgb
+    name: Day look
+    id: day_look
+    icon: "mdi:weather-sunny"
+    entity_category: config
+    red: look_unused
+    green: look_unused
+    blue: look_unused
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    restore_mode: RESTORE_AND_ON
+    initial_state:
+      state: true
+      color_mode: rgb
+      red: 100%
+      green: 100%
+      blue: 100%
+      color_brightness: 92%
+      brightness: 60%
+    on_state:
+      - script.execute: apply_look
+      - script.execute: draw_display
+    on_turn_off:  # it only holds a setting, so it stays "on"
+      - light.turn_on: day_look
+  - platform: rgb
+    name: Night look
+    id: night_look
+    icon: "mdi:weather-night"
+    entity_category: config
+    red: look_unused
+    green: look_unused
+    blue: look_unused
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    restore_mode: RESTORE_AND_ON
+    initial_state:
+      state: true
+      color_mode: rgb
+      red: 100%
+      green: 0%
+      blue: 0%
+      color_brightness: 86%
+      brightness: 25%
+    on_state:
+      - script.execute: apply_look
+      - script.execute: draw_display
+    on_turn_off:  # it only holds a setting, so it stays "on"
+      - light.turn_on: night_look
 
 i2c:
   - id: i2c_adc_dac
@@ -152,6 +298,8 @@ touchscreen:
     display: lcd_panel
     interrupt_pin: GPIO11
     reset_pin: GPIO40
+    on_touch:  # AMOLED: logs where, to tell false touches from real ones
+      - lambda: ESP_LOGI("touch", "Touch at x=%d y=%d", touch.x, touch.y);
     on_release:
       - logger.log: "Screen tapped"
       - script.execute: screen_tap
@@ -418,6 +566,13 @@ script:
                         api.connected:
                       then:
                         - lambda: |
+                            // AMOLED: the button guide replaces the clock, but not the voice pages
+                            if (id(guide_active) && (id(voice_assistant_phase) == ${voice_assist_idle_phase_id} ||
+                                                     id(voice_assistant_phase) == ${voice_assist_muted_phase_id})) {
+                              id(lcd_panel).show_page(guide_page);
+                              id(lcd_panel).update();
+                              return;
+                            }
                             switch(id(voice_assistant_phase)) {
                               case ${voice_assist_listening_phase_id}:
                                 id(lcd_panel).show_page(listening_page);
@@ -528,15 +683,15 @@ script:
             id(fetch_first_active_timer).execute();
             int active_pixels = round( 480 * id(global_first_active_timer).seconds_left / max(id(global_first_active_timer).total_seconds , static_cast<uint32_t>(1)) );
             if (active_pixels > 0){
-              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , Color(60, 60, 60) );
-              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(active_timer_color) );
+              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , id(look_faint) );
+              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(look_fg) );
             }
           } else if (id(global_is_timer)){
             id(fetch_first_timer).execute();
             int active_pixels = round( 480 * id(global_first_timer).seconds_left / max(id(global_first_timer).total_seconds , static_cast<uint32_t>(1)));
             if (active_pixels > 0){
-              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , Color(60, 60, 60) );
-              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(paused_timer_color) );
+              id(lcd_panel).filled_rectangle(0 , 440 , 480 , 16 , id(look_faint) );
+              id(lcd_panel).filled_rectangle(0 , 441 , active_pixels , 14 , id(look_dim) );
             }
           }
   - id: draw_active_timer_widget
@@ -561,7 +716,7 @@ script:
             bool analog = id(clock_face).current_option() == "Analog";
             int timer_y = analog ? 150 : 95;
             if (analog) id(lcd_panel).filled_rectangle(150, timer_y - 32, 180, 64, Color::BLACK);
-            id(lcd_panel).printf(240, timer_y, id(font_timer), id(screen_color).current_option() == "Red" ? Color(220, 0, 0) : Color(235, 235, 235), TextAlign::CENTER, "%s", display_string.c_str());
+            id(lcd_panel).printf(240, timer_y, id(font_timer), id(look_fg), TextAlign::CENTER, "%s", display_string.c_str());
           }
   # Starts either mWW or the streaming wake word, depending on the configured location
   - id: start_wake_word
@@ -615,10 +770,7 @@ script:
     then:
       - lambda: |-
           auto *lcd = id(lcd_panel);
-          bool night = (id(screen_color).current_option() == "Red");  // red on black, or white
-          Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
-          Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
-          Color warn = night ? Color(170, 0, 0) : Color(230, 120, 0);
+          Color fg = id(look_fg), dim = id(look_dim), warn = id(look_warn);
           lcd->fill(Color::BLACK);
           auto t = id(ha_time).now();
           // AMOLED: move the face a few pixels every minute so the digits don't burn in
@@ -677,9 +829,7 @@ script:
     then:
       - lambda: |-
           auto *lcd = id(lcd_panel);
-          bool night = (id(screen_color).current_option() == "Red");
-          Color fg = night ? Color(220, 0, 0) : Color(235, 235, 235);
-          Color dim = night ? Color(130, 0, 0) : Color(150, 150, 150);
+          Color fg = id(look_fg), dim = id(look_dim);
           lcd->fill(Color::BLACK);
           const char *label = "";
           switch (id(voice_assistant_phase)) {
@@ -693,7 +843,7 @@ script:
           lcd->printf(240, 260, id(font_request), dim, TextAlign::CENTER, "%s", id(text_request).state.c_str());
           lcd->printf(240, 305, id(font_response), dim, TextAlign::CENTER, "%s", id(text_response).state.c_str());
 
-  # CLOCK: a tap on the touchscreen (or the top-left button) turns the screen off/on; on = Screen
+  # CLOCK: a tap on the touchscreen turns the screen off/on; on = Screen
   # brightness. If a timer is ringing, the tap only silences it. If the assistant is busy (wake beep,
   # listening, thinking or replying), the tap silently cancels it instead, and further taps in the
   # next second are ignored, so a double tap doesn't also switch the screen off.
@@ -716,8 +866,74 @@ script:
                   - script.execute: cancel_voice
                   - delay: 1s
                 else:
-                  - light.toggle: led
+                  - if:  # AMOLED: a tap on the button guide only closes it
+                      condition:
+                        lambda: return id(guide_active);
+                      then:
+                        - script.execute: hide_guide
+                      else:
+                        - light.toggle: led
       - delay: 300ms  # ignore a bouncy double tap
+
+  # AMOLED: show the button guide for 30 s. The time starts once the assistant has finished talking.
+  - id: show_guide
+    mode: restart
+    then:
+      - logger.log: "Button guide: shown"
+      - lambda: id(guide_active) = true;
+      - if:
+          condition:
+            light.is_off: led
+          then:
+            - light.turn_on: led
+      - script.execute: draw_display
+      - delay: 1s
+      - wait_until:
+          condition:
+            not:
+              or:
+                - voice_assistant.is_running:
+                - media_player.is_announcing: speaker_media_player
+          timeout: 20s
+      - delay: 30s
+      - script.execute: hide_guide
+  - id: hide_guide
+    then:
+      - logger.log: "Button guide: closed"
+      - lambda: id(guide_active) = false;
+      - script.execute: draw_display
+      - script.stop: show_guide
+
+  # The keys are on the left edge (speaker on top), so each row has an arrow pointing at its key.
+  - id: draw_guide
+    then:
+      - lambda: |-
+          auto *lcd = id(lcd_panel);
+          Color fg = id(look_fg), dim = id(look_dim);
+          lcd->fill(Color::BLACK);
+          auto row = [&](int y, const char *const names[3], const std::string *const texts[3]) {
+            lcd->filled_triangle(22, y, 48, y - 16, 48, y + 16, fg);
+            lcd->filled_rectangle(48, y - 4, 34, 9, fg);
+            int used = 0;
+            for (int i = 0; i < 3; i++) if (!texts[i]->empty()) used++;
+            int ty = y - (used - 1) * 21;
+            for (int i = 0; i < 3; i++) {
+              if (texts[i]->empty()) continue;
+              bool label = names[i][0] != 0;
+              if (label) lcd->print(104, ty, id(font_guide), dim, TextAlign::CENTER_LEFT, names[i]);
+              lcd->print(label ? 186 : 104, ty, id(font_guide), fg, TextAlign::CENTER_LEFT, texts[i]->c_str());
+              ty += 42;
+            }
+          };
+          static const std::string NONE;
+          const char *const names[3] = {"tap", "2x", "hold"};
+          const char *const plain[3] = {"", "", ""};
+          const std::string *const top[3] = {&id(guide_top_tap), &id(guide_top_double), &id(guide_top_hold)};
+          const std::string *const middle[3] = {&id(guide_middle_tap), &id(guide_middle_double), &id(guide_middle_hold)};
+          const std::string *const bottom[3] = {&id(guide_bottom), &NONE, &NONE};
+          row(100, names, top);
+          row(240, names, middle);
+          row(380, plain, bottom);
 
   # CLOCK: "you misheard": stop the wake beep, listening, thinking or the reply, with no sound, and go
   # back to waiting for the wake word.
@@ -754,13 +970,28 @@ script:
       - script.execute: set_idle_or_mute_phase
       - script.execute: draw_display
 
-  # CLOCK: Home Assistant decides when; the clock only applies Screen brightness while the screen is on.
+  # AMOLED: take the color and brightness from the Day or Night look. The dimmer parts are shades of it.
+  - id: apply_look
+    then:
+      - lambda: |-
+          auto &v = (id(screen_mode).current_option() == "Day" ? id(day_look) : id(night_look))->remote_values;
+          auto shade = [&](float k) {
+            float m = 255.0f * v.get_color_brightness() * k;
+            return Color((uint8_t) roundf(v.get_red() * m), (uint8_t) roundf(v.get_green() * m), (uint8_t) roundf(v.get_blue() * m));
+          };
+          id(look_fg) = shade(1.0f);
+          id(look_dim) = shade(0.6f);
+          id(look_warn) = shade(0.8f);
+          id(look_faint) = shade(0.25f);
+      - script.execute: apply_brightness
+
+  # CLOCK: Home Assistant decides when; the clock only applies the brightness while the screen is on.
   - id: apply_brightness
     mode: restart
     then:
       - lambda: |-
           if (!id(led).remote_values.is_on()) return;  // leave a screen that is off alone
-          float want = id(screen_brightness).state / 100.0f;
+          float want = (id(screen_mode).current_option() == "Day" ? id(day_look) : id(night_look))->remote_values.get_brightness();
           if (std::fabs(id(led).remote_values.get_brightness() - want) < 0.005f) return;
           auto call = id(led).make_call();
           call.set_brightness(want);
@@ -831,18 +1062,19 @@ switch:
       - switch.turn_off: timer_ringing
 
 select:
-  - platform: template  # CLOCK: set by Home Assistant (schedules live there)
+  - platform: template  # AMOLED: Home Assistant switches this (schedules live there)
     entity_category: config
-    name: Screen color
-    id: screen_color
-    icon: "mdi:palette"
+    name: Screen mode
+    id: screen_mode
+    icon: "mdi:theme-light-dark"
     optimistic: true
     restore_value: true
     options:
-      - White
-      - Red
-    initial_option: Red
+      - Day
+      - Night
+    initial_option: Night
     on_value:
+      - script.execute: apply_look
       - script.execute: draw_display
   - platform: template  # AMOLED: which clock to draw
     entity_category: config
@@ -911,23 +1143,44 @@ time:
         then:
           - script.execute: draw_display
 
-number:
-  - platform: template
-    name: Screen brightness
-    id: screen_brightness
-    icon: "mdi:brightness-6"
-    entity_category: config
-    unit_of_measurement: "%"
-    min_value: 1
-    max_value: 100
-    step: 1
-    initial_value: 25  # AMOLED: 5% is too dim to see on this panel
-    optimistic: true
-    restore_value: true
-    on_value:
-      - script.execute: apply_brightness
-
 globals:
+  - id: guide_active  # AMOLED: the button guide is up instead of the clock
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: guide_top_tap
+    type: std::string
+    restore_value: false
+  - id: guide_top_double
+    type: std::string
+    restore_value: false
+  - id: guide_top_hold
+    type: std::string
+    restore_value: false
+  - id: guide_middle_tap
+    type: std::string
+    restore_value: false
+  - id: guide_middle_double
+    type: std::string
+    restore_value: false
+  - id: guide_middle_hold
+    type: std::string
+    restore_value: false
+  - id: guide_bottom
+    type: std::string
+    restore_value: false
+  - id: look_fg  # AMOLED: the current look's colors, set by apply_look
+    type: Color
+    initial_value: Color(220, 0, 0)
+  - id: look_dim
+    type: Color
+    initial_value: Color(130, 0, 0)
+  - id: look_warn
+    type: Color
+    initial_value: Color(170, 0, 0)
+  - id: look_faint
+    type: Color
+    initial_value: Color(55, 0, 0)
   - id: wake_beep_playing  # CLOCK: see on_wake_word_detected
     type: bool
     restore_value: false
@@ -1010,6 +1263,14 @@ font:
       type: gfonts
       family: ${font_family}
       weight: 400
+    id: font_guide
+    size: 32
+    glyphsets:
+      - ${font_glyphsets}
+  - file:
+      type: gfonts
+      family: ${font_family}
+      weight: 400
     id: font_small
     size: 22
     glyphsets:
@@ -1036,12 +1297,6 @@ text_sensor:
           id(text_response).state = (truncated+"...").c_str();
         }
 
-color:
-  - id: active_timer_color
-    hex: "26ed3a"
-  - id: paused_timer_color
-    hex: "3b89e3"
-
 spi:
   - id: spi_bus
     type: quad
@@ -1064,6 +1319,9 @@ display:
           id(draw_clock).execute();
           id(draw_timer_timeline).execute();
           id(draw_active_timer_widget).execute();
+      - id: guide_page
+        lambda: |-
+          id(draw_guide).execute();
       - id: listening_page
         lambda: |-
           id(draw_voice).execute();
@@ -1087,12 +1345,12 @@ display:
       - id: no_ha_page
         lambda: |-
           it.fill(Color::BLACK);
-          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "Waiting for Home Assistant");
+          it.print(240, 240, id(font_date), id(look_dim), TextAlign::CENTER, "Waiting for Home Assistant");
       - id: no_wifi_page
         lambda: |-
           it.fill(Color::BLACK);
-          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "No Wi-Fi");
+          it.print(240, 240, id(font_date), id(look_dim), TextAlign::CENTER, "No Wi-Fi");
       - id: initializing_page
         lambda: |-
           it.fill(Color::BLACK);
-          it.print(240, 240, id(font_date), Color(150, 150, 150), TextAlign::CENTER, "Starting...");
+          it.print(240, 240, id(font_date), id(look_dim), TextAlign::CENTER, "Starting...");
