@@ -14,7 +14,7 @@ ESP32-S3-BOX-3B by the bed and stay lit all night (red on true black, 25% by def
 ## Status
 
 Flashed and in Home Assistant since 2026-12-31. The screen works; 5% brightness is too dim to see on this panel, 25% is good.
-Voice, speaker and touch are not yet tested.
+Voice, speaker, touch and the keys have been tried on the clock and work.
 
 ## Differences from the bedroom clock
 
@@ -28,7 +28,7 @@ Voice, speaker and touch are not yet tested.
 - The two free keys are event entities in Home Assistant, **Side button** (GPIO18) and **Boot button**, each with short,
   double and long presses to use in automations. On the clock itself, a long press of the side key toggles **Mute** (there
   is no hardware mute switch), and holding BOOT for 30 s does a factory reset. PWR belongs to the power chip.
-  With the speaker on top and the keys on the left of the screen, top to bottom: GPIO18, BOOT, PWR.
+  With the speaker on top and the keys on the left of the screen, top to bottom: GPIO18, PWR, BOOT.
 - **Button guide:** the ESPHome action `show_button_guide` puts a reminder of what each key does on the screen for 30 s, or
   until a tap. Home Assistant supplies the words, so they can match its automations.
 - Wi-Fi can be set over USB from the web flasher (`improv_serial`), or through the fallback hotspot.

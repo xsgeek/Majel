@@ -65,19 +65,19 @@ api:
         top_tap: string
         top_double: string
         top_hold: string
-        middle_tap: string
-        middle_double: string
-        middle_hold: string
-        bottom: string
+        bottom_tap: string
+        bottom_double: string
+        bottom_hold: string
+        middle: string
       then:
         - lambda: |-
             id(guide_top_tap) = top_tap;
             id(guide_top_double) = top_double;
             id(guide_top_hold) = top_hold;
-            id(guide_middle_tap) = middle_tap;
-            id(guide_middle_double) = middle_double;
-            id(guide_middle_hold) = middle_hold;
-            id(guide_bottom) = bottom;
+            id(guide_bottom_tap) = bottom_tap;
+            id(guide_bottom_double) = bottom_double;
+            id(guide_bottom_hold) = bottom_hold;
+            id(guide_middle) = middle;
         - script.execute: show_guide
     - action: hide_button_guide
       then:
@@ -423,18 +423,26 @@ micro_wake_word:
         condition:
           switch.is_on: wake_sound
         then:
+          - lambda: id(wake_beep_playing) = true;
+          # AMOLED: the mic takes a moment to let go of the bus. Beeping before then fails, and the
+          # speaker retries a second later, so listening started 2-3 s late.
+          - wait_until:
+              condition:
+                lambda: return id(board_mic).is_stopped();
+              timeout: 500ms
           - media_player.speaker.play_on_device_media_file:
               media_file: wake_word_triggered_sound
               announcement: true
-          - lambda: id(wake_beep_playing) = true;
           - wait_until:
               condition:
                 media_player.is_announcing: speaker_media_player
               timeout: 300ms
           - wait_until:
               condition:
-                not:
-                  media_player.is_announcing: speaker_media_player
+                and:
+                  - not:
+                      media_player.is_announcing: speaker_media_player
+                  - lambda: return id(board_speaker).is_stopped();
               timeout: 1500ms
           - lambda: id(wake_beep_playing) = false;
     # CLOCK: a tap during the beep cancels before the assistant starts
@@ -929,11 +937,11 @@ script:
           const char *const names[3] = {"tap", "2x", "hold"};
           const char *const plain[3] = {"", "", ""};
           const std::string *const top[3] = {&id(guide_top_tap), &id(guide_top_double), &id(guide_top_hold)};
-          const std::string *const middle[3] = {&id(guide_middle_tap), &id(guide_middle_double), &id(guide_middle_hold)};
-          const std::string *const bottom[3] = {&id(guide_bottom), &NONE, &NONE};
+          const std::string *const bottom[3] = {&id(guide_bottom_tap), &id(guide_bottom_double), &id(guide_bottom_hold)};
+          const std::string *const middle[3] = {&id(guide_middle), &NONE, &NONE};
           row(100, names, top);
-          row(240, names, middle);
-          row(380, plain, bottom);
+          row(240, plain, middle);
+          row(380, names, bottom);
 
   # CLOCK: "you misheard": stop the wake beep, listening, thinking or the reply, with no sound, and go
   # back to waiting for the wake word.
@@ -1157,16 +1165,16 @@ globals:
   - id: guide_top_hold
     type: std::string
     restore_value: false
-  - id: guide_middle_tap
+  - id: guide_bottom_tap
     type: std::string
     restore_value: false
-  - id: guide_middle_double
+  - id: guide_bottom_double
     type: std::string
     restore_value: false
-  - id: guide_middle_hold
+  - id: guide_bottom_hold
     type: std::string
     restore_value: false
-  - id: guide_bottom
+  - id: guide_middle
     type: std::string
     restore_value: false
   - id: look_fg  # AMOLED: the current look's colors, set by apply_look
